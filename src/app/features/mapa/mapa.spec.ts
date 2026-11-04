@@ -1,12 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { Mapa } from './mapa';
+import { MapaService } from '../../core/services/mapa.service';
+import { IncidenteService } from '../../core/services/incidente.service';
 
 describe('Mapa', () => {
   beforeEach(async () => {
+    const mapaService = jasmine.createSpyObj('MapaService', ['obtenerCapas']);
+    mapaService.obtenerCapas.and.returnValue(
+      of({ refugios: [], viasBloqueadas: [], zonasInundacion: [] })
+    );
+    const incidenteService = jasmine.createSpyObj('IncidenteService', ['crear']);
+    incidenteService.crear.and.returnValue(of({ id: '1', titulo: 'x', descripcion: 'y' }));
     await TestBed.configureTestingModule({
       imports: [Mapa],
-      providers: [provideRouter([])]
+      providers: [
+        provideRouter([]),
+        { provide: MapaService, useValue: mapaService },
+        { provide: IncidenteService, useValue: incidenteService }
+      ]
     }).compileComponents();
   });
 

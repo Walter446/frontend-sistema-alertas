@@ -4,7 +4,7 @@
       <span class="material-symbols-outlined filled">signal_wifi_4_bar</span>
       <span class="sync-label">
         <span class="sync-dot"></span>
-        Sincronizado
+        {{ error() ? 'Sin conexión' : loading() ? 'Sincronizando' : 'Sincronizado' }}
       </span>
     </div>
   </app-topbar>
@@ -44,6 +44,9 @@
             </select>
           </div>
 
+          @if (submitError()) {
+            <p class="state-panel state-panel--error">{{ submitError() }}</p>
+          }
           <div class="field-actions">
             <button
               class="submit"
@@ -87,17 +90,22 @@
                 </tr>
               </thead>
               <tbody>
-                @for (item of stockItems(); track item.name) {
+                @if (error()) {
+                  <tr>
+                    <td colspan="3">{{ error() }}</td>
+                  </tr>
+                }
+                @for (item of stockItems(); track item.id) {
                   <tr>
                     <td class="resource-cell">
-                      <span class="material-symbols-outlined resource-icon">{{ item.icon }}</span>
-                      {{ item.name }}
+                      <span class="material-symbols-outlined resource-icon">{{ icono(item.nombre) }}</span>
+                      {{ item.nombre }}
                     </td>
-                    <td>{{ item.stock }}</td>
+                    <td>{{ item.cantidad }} {{ item.unidad }}</td>
                     <td>
-                      <span class="badge" [class]="'badge--' + item.status">
+                      <span class="badge" [class]="'badge--' + item.estado">
                         <span class="badge-dot"></span>
-                        {{ item.status === 'adecuado' ? 'Adecuado' : item.status === 'critico' ? 'Crítico' : 'Agotado' }}
+                        {{ etiqueta(item.estado) }}
                       </span>
                     </td>
                   </tr>
@@ -114,20 +122,22 @@
           </div>
 
           <div class="goals">
-            @for (goal of goals(); track goal.label) {
+            @for (goal of goals(); track goal.id; let i = $index) {
               <div class="goal">
                 <div class="goal-row">
-                  <span class="goal-label">{{ goal.label }}</span>
-                  <span class="goal-mono">{{ goal.mono }}</span>
+                  <span class="goal-label">{{ goal.nombre }}</span>
+                  <span class="goal-mono">{{ resumen(goal) }}</span>
                 </div>
                 <div class="goal-track">
                   <div
                     class="goal-fill"
-                    [style.width.%]="goal.percent"
-                    [style.background]="goal.color"
+                    [style.width.%]="percent(goal)"
+                    [style.background]="colorMeta(i)"
                   ></div>
                 </div>
               </div>
+            } @empty {
+              <p class="state-panel">Sin metas de recaudación.</p>
             }
           </div>
         </section>

@@ -6,8 +6,12 @@
   </app-topbar>
 
   <div class="offline-bar">
-    <span class="material-symbols-outlined filled">cloud_off</span>
-    <span class="offline-label">Modo Offline - Guardando Localmente</span>
+    <span class="material-symbols-outlined" [class.spin]="capaLoading()" [class.filled]="!!capaError()">
+      {{ capaError() ? 'cloud_off' : capaLoading() ? 'sync' : 'cloud_done' }}
+    </span>
+    <span class="offline-label">
+      {{ capaError() || (capaLoading() ? 'Sincronizando capas...' : 'Capas sincronizadas') }}
+    </span>
   </div>
 
   <main class="map-wrap">
@@ -39,7 +43,7 @@
 
     <div class="legend">
       <h3 class="legend-title">
-        <span class="material-symbols-outlined">info</span>
+        <span class="material-symbols-outlinebd">info</span>
         Leyenda de Mapa
       </h3>
       <ul class="legend-list">
@@ -58,7 +62,24 @@
       </ul>
     </div>
 
-    <button class="fab" type="button" aria-label="Reportar incidencia">
+    @if (reportOpen()) {
+      <form class="sheet" [formGroup]="reportForm" (ngSubmit)="enviarIncidente()">
+        <h3 class="legend-title">Reportar incidencia</h3>
+        <input class="field-input" type="text" formControlName="titulo" placeholder="Título" />
+        <textarea class="field-area" rows="3" formControlName="descripcion" placeholder="Descripción"></textarea>
+        @if (reportError()) {
+          <p class="state-panel state-panel--error">{{ reportError() }}</p>
+        }
+        <div class="sheet-actions">
+          <button class="sheet-btn" type="submit" [disabled]="reportForm.invalid || reportState() === 'sending'">
+            {{ reportState() === 'done' ? 'Enviado' : reportState() === 'sending' ? 'Enviando...' : 'Enviar' }}
+          </button>
+          <button class="sheet-btn" type="button" (click)="toggleReport()">Cerrar</button>
+        </div>
+      </form>
+    }
+
+    <button class="fab" type="button" aria-label="Reportar incidencia" (click)="toggleReport()">
       <span class="material-symbols-outlined filled">add_alert</span>
     </button>
   </main>

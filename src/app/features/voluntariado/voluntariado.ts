@@ -1,23 +1,15 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BottomNav } from '../../shared/components/bottom-nav/bottom-nav';
 import { Topbar } from '../../shared/components/topbar/topbar';
+import { AyudaService } from '../../core/services/ayuda.service';
+import { InventarioService } from '../../core/services/inventario.service';
+import { mensajeError } from '../../core/http-utils';
+import { MetaAyuda } from '../../models/ayuda';
+import { ItemInventario } from '../../models/inventario';
 
 type SubmitState = 'idle' | 'processing' | 'done';
-
-interface StockItem {
-  icon: string;
-  name: string;
-  stock: string;
-  status: 'adecuado' | 'critico' | 'agotado';
-}
-
-interface GoalItem {
-  label: string;
-  percent: number;
-  mono: string;
-  color: string;
-}
 
 @Component({
   selector: 'app-voluntariado',
@@ -26,10 +18,17 @@ interface GoalItem {
   styleUrl: './voluntariado.css'
 })
 export class Voluntariado {
+  private readonly inventarioService = inject(InventarioService);
+  private readonly ayudaService = inject(AyudaService);
+  private readonly destroyRef = inject(DestroyRef);
+
   protected readonly submitState = signal<SubmitState>('idle');
   protected readonly refreshing = signal(false);
-
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly submitError = signal<string | null>(null);
+  protected readonly stockItems = signal<ItemInventario[]>([]);
+  protected readonly goals = signal<MetaAyuda[]>([]);
 
   protected readonly submitLabel = computed(() => {
     switch (this.submitState()) {
@@ -53,54 +52,114 @@ export class Voluntariado {
     }
   });
 
-  protected readonly stockItems = signal<StockItem[]>([
-    { icon: 'water_drop', name: 'Agua', stock: '500 L', status: 'adecuado' },
-    { icon: 'shopping_basket', name: 'Canastas', stock: '120 Unidades', status: 'critico' },
-    { icon: 'holiday_village', name: 'Carpas', stock: '45 Unidades', status: 'agotado' },
-    { icon: 'medical_services', name: 'Kits Médicos', stock: '80 Unidades', status: 'adecuado' }
-  ]);
-
-  protected readonly goals = signal<GoalItem[]>([
-    {
-      label: 'Alimentos No Perecibles',
-      percent: 75,
-      mono: '75% (750/1000 kg)',
-      color: '#002046'
-    },
-    {
-      label: 'Fondos Emergencia Sullana',
-      percent: 40,
-      mono: '40% (S/. 40k/100k)',
-      color: '#E67E22'
-    }
-  ]);
-
   protected readonly voluntarioForm = new FormGroup({
     nombre: new FormControl('', [Validators.required]),
     dni: new FormControl('', [Validators.required, Validators.pattern(/^\d{8}$/)]),
     habilidad: new FormControl('', [Validators.required])
   });
 
+  constructor() {
+    this.cargar();
+  }
+
+  protected icono(nombre: string): string {
+    const normalizado = nombre.toLowerCase();
+    if (normalizado.includes('agua')) {
+      return 'water_drop';
+    }
+    if (normalizado.includes('canasta') || normalizado.includes('alimento')) {
+      return 'shopping_basket';
+    }
+    if (normalizado.includes('carpa')) {
+      return 'holiday_village';
+    }
+    if (normalizado.includes('medic') || normalizado.includes('kit')) {
+      return 'medical_services';
+    }
+    return 'inventory_2';
+  }
+
+  protected etiqueta(estado: ItemInventario['estado']): string {
+    if (estado === 'adecuado') {
+      return 'Adecuado';
+    }
+    if (estado === 'critico') {
+      return 'Crítico';
+    }
+    return 'Agotado';
+  }
+
+  protected percent(meta: MetaAyuda): number {
+    if (!meta.meta) {
+      return 0;
+    }
+    return Math.min(100, Math.round((meta.avance / meta.meta) * 100));
+  }
+
+  protected resumen(meta: MetaAyuda): string {
+    return `${this.percent(meta)}% (${meta.avance}/${meta.meta} ${meta.unidad})`.trim();
+  }
+
+  protected colorMeta(index: number): string {
+    return index === 0 ? '#002046' : '#E67E22';
+  }
+
   protected onSubmit(): void {
-    if (this.voluntarioForm.invalid) {
+    if (this.voluntarioForm.invalid || this.submitState() === 'processing') {
       this.voluntarioForm.markAllAsTouched();
       return;
     }
+    const nombre = this.voluntarioForm.controls.nombre.value ?? '';
+    const documento = this.voluntarioForm.controls.dni.value ?? '';
+    const habilidad = this.voluntarioForm.controls.habilidad.value ?? '';
     this.submitState.set('processing');
-    const doneTimer = setTimeout(() => {
-      this.submitState.set('done');
-      const resetTimer = setTimeout(() => {
-        this.voluntarioForm.reset();
-        this.submitState.set('idle');
-      }, 2000);
-      this.destroyRef.onDestroy(() => clearTimeout(resetTimer));
-    }, 1000);
-    this.destroyRef.onDestroy(() => clearTimeout(doneTimer));
+    this.submitError.set(null);
+    this.ayudaService
+      .registrarVoluntario({ nombre, documento, habilidad })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.submitState.set('done');
+          this.voluntarioForm.reset();
+          const resetTimer = setTimeout(() => this.submitState.set('idle'), 2000);
+          this.destroyRef.onDestroy(() => clearTimeout(resetTimer));
+        },
+        error: (err: unknown) => {
+          this.submitState.set('idle');
+          this.submitError.set(mensajeError(err, 'No se pudo registrar al voluntario.'));
+        }
+      });
   }
 
   protected refreshStock(): void {
+    this.cargar();
+  }
+
+  private cargar(): void {
+    this.loading.set(true);
     this.refreshing.set(true);
-    const timer = setTimeout(() => this.refreshing.set(false), 1000);
-    this.destroyRef.onDestroy(() => clearTimeout(timer));
+    this.error.set(null);
+    this.inventarioService
+      .listar()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items) => {
+          this.stockItems.set(items);
+          this.loading.set(false);
+          this.refreshing.set(false);
+        },
+        error: (err: unknown) => {
+          this.loading.set(false);
+          this.refreshing.set(false);
+          this.error.set(mensajeError(err, 'No se pudo cargar el inventario.'));
+        }
+      });
+    this.ayudaService
+      .metas()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (metas) => this.goals.set(metas),
+        error: () => this.goals.set([])
+      });
   }
 }

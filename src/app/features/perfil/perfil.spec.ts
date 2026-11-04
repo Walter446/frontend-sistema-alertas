@@ -1,22 +1,46 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { Perfil } from './perfil';
+import { UsuarioService } from '../../core/services/usuario.service';
+import { AuthService } from '../../core/services/auth.service';
+import { UsuarioPerfil } from '../../models/usuario';
+
+const PERFIL: UsuarioPerfil = {
+  id: '1',
+  nombre: 'Juan Pérez Rodríguez',
+  email: 'juan.perez@example.com',
+  telefono: '+51 (073) 123-4567',
+  ubicacion: 'Piura, Perú',
+  fechaRegistro: 'Joined March 2024'
+};
 
 describe('Perfil', () => {
+  let usuarioService: jasmine.SpyObj<UsuarioService>;
+  let fixture: ComponentFixture<Perfil>;
+
   beforeEach(async () => {
+    usuarioService = jasmine.createSpyObj('UsuarioService', ['obtenerPerfil', 'actualizarPerfil']);
+    usuarioService.obtenerPerfil.and.returnValue(of(PERFIL));
+    usuarioService.actualizarPerfil.and.returnValue(of(PERFIL));
+    const auth = jasmine.createSpyObj('AuthService', ['cerrarSesion']);
+    auth.cerrarSesion.and.returnValue(of(undefined));
     await TestBed.configureTestingModule({
       imports: [Perfil],
-      providers: [provideRouter([])]
+      providers: [
+        provideRouter([]),
+        { provide: UsuarioService, useValue: usuarioService },
+        { provide: AuthService, useValue: auth }
+      ]
     }).compileComponents();
+    fixture = TestBed.createComponent(Perfil);
   });
 
   it('should create the component', () => {
-    const fixture = TestBed.createComponent(Perfil);
     expect(fixture.componentInstance).toBeTruthy();
   });
 
   it('should display user profile name', () => {
-    const fixture = TestBed.createComponent(Perfil);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     const profileName = compiled.querySelector('.profile-name');
@@ -24,7 +48,6 @@ describe('Perfil', () => {
   });
 
   it('should display contact information', () => {
-    const fixture = TestBed.createComponent(Perfil);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     const contactValues = compiled.querySelectorAll('.contact-value');
@@ -34,7 +57,6 @@ describe('Perfil', () => {
   });
 
   it('should render menu items', () => {
-    const fixture = TestBed.createComponent(Perfil);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     const menuButtons = compiled.querySelectorAll('.menu-button');
@@ -42,9 +64,15 @@ describe('Perfil', () => {
   });
 
   it('should render the bottom navigation', () => {
-    const fixture = TestBed.createComponent(Perfil);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('app-bottom-nav')).toBeTruthy();
+  });
+
+  it('should show an error when the profile fails', () => {
+    usuarioService.obtenerPerfil.and.returnValue(throwError(() => new Error('fallo')));
+    const errorFixture = TestBed.createComponent(Perfil);
+    errorFixture.detectChanges();
+    expect((errorFixture.nativeElement as HTMLElement).textContent).toContain('No se pudo cargar el perfil.');
   });
 });

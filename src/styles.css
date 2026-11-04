@@ -86,3 +86,64 @@ body {
 .avatar-btn:hover {
   background: var(--surface-container-low);
 }
+
+.state-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  color: var(--on-surface-variant);
+  text-align: center;
+}
+
+.state-panel--error {
+  color: var(--error);
+}
+
+.state-retry,
+.sheet-btn {
+  border: 1px solid var(--outline-variant);
+  background: var(--surface-container-lowest);
+  color: var(--primary);
+  border-radius: 12px;
+  padding: 8px 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.field-input,
+.field-area {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  font: inherit;
+  background: var(--surface-container-lowest);
+  color: var(--on-surface);
+}
+
+.sheet {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 88px;
+  z-index: 5;
+  background: var(--surface-container-lowest);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+@media (max-width: 480px) {
+  .topbar-title {
+    font-size: 16px;
+  }
+}

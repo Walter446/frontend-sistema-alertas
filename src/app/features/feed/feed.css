@@ -328,3 +328,14 @@
   text-align: center;
   color: var(--on-surface-variant);
 }
+
+@media (max-width: 480px) {
+  .topbar-brand {
+    font-size: 16px;
+    gap: 8px;
+  }
+
+  .main {
+    padding: 16px 12px;
+  }
+}

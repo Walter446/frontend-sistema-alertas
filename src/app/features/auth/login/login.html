@@ -28,7 +28,7 @@
             <input
               id="email"
               type="email"
-              formControlName="email"
+              formControlName="usuario"
               placeholder="usuario@gob.pe"
               autocomplete="username"
             />
@@ -63,11 +63,14 @@
         </div>
 
         <div class="actions">
-          <button class="submit" type="submit" [disabled]="loginForm.invalid">
-            Ingresar
+          @if (error()) {
+            <p class="state-panel state-panel--error">{{ error() }}</p>
+          }
+          <button class="submit" type="submit" [disabled]="loginForm.invalid || loading()">
+            {{ loading() ? 'Ingresando...' : 'Ingresar' }}
             <span class="material-symbols-outlined filled">login</span>
           </button>
-          <a class="forgot" href="#">Olvidé mi contraseña</a>
+          <a class="forgot" [href]="recuperarUrl" target="_blank" rel="noopener">Olvidé mi contraseña</a>
         </div>
       </form>
     </div>

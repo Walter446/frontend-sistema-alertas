@@ -7,8 +7,12 @@
   </app-topbar>
 
   <div class="sync-bar">
-    <span class="material-symbols-outlined spin">sync</span>
-    <span class="sync-label">Sincronizando...</span>
+    <span class="material-symbols-outlined" [class.spin]="loading()">
+      {{ error() ? 'cloud_off' : loading() ? 'sync' : 'cloud_done' }}
+    </span>
+    <span class="sync-label">
+      {{ error() ? 'Sin conexión' : loading() ? 'Sincronizando...' : 'Sincronizado' }}
+    </span>
   </div>
 
   <main class="main">
@@ -28,41 +32,50 @@
     </section>
 
     <section class="feed">
-      @for (alert of filteredAlerts(); track alert.title) {
-        <article
-          class="card"
-          [class.kind-roja]="alert.kind === 'roja'"
-          [class.kind-precaucion]="alert.kind === 'precaucion'"
-          [class.kind-informacion]="alert.kind === 'informacion'"
-        >
-          <div class="card-stripe"></div>
-          <div class="card-body" [class.card-body--image]="!!alert.image">
-            <div class="card-head">
-              <div class="card-kind">
-                <span class="material-symbols-outlined filled">{{ alert.icon }}</span>
-                <span class="card-kind-label">{{ alert.label }}</span>
+      @if (loading() && alertas().length === 0) {
+        <p class="empty">Cargando alertas...</p>
+      } @else if (error() && alertas().length === 0) {
+        <div class="state-panel state-panel--error">
+          <p>{{ error() }}</p>
+          <button class="state-retry" type="button" (click)="cargar()">Reintentar</button>
+        </div>
+      } @else {
+        @for (alert of filteredAlerts(); track alert.alerta.id) {
+          <article
+            class="card"
+            [class.kind-roja]="alert.kind === 'roja'"
+            [class.kind-precaucion]="alert.kind === 'precaucion'"
+            [class.kind-informacion]="alert.kind === 'informacion'"
+          >
+            <div class="card-stripe"></div>
+            <div class="card-body" [class.card-body--image]="!!alert.alerta.imagenUrl">
+              <div class="card-head">
+                <div class="card-kind">
+                  <span class="material-symbols-outlined filled">{{ alert.icon }}</span>
+                  <span class="card-kind-label">{{ alert.label }}</span>
+                </div>
+                <span class="card-time">{{ alert.time }}</span>
               </div>
-              <span class="card-time">{{ alert.time }}</span>
-            </div>
-            <h3 class="card-title">{{ alert.title }}</h3>
-            @if (alert.image) {
-              <div class="card-image">
-                <img [src]="alert.image" [alt]="alert.title" />
+              <h3 class="card-title">{{ alert.alerta.titulo }}</h3>
+              @if (alert.alerta.imagenUrl) {
+                <div class="card-image">
+                  <img [src]="alert.alerta.imagenUrl" [alt]="alert.alerta.titulo" />
+                </div>
+              }
+              @if (alert.alerta.descripcion) {
+                <p class="card-desc">{{ alert.alerta.descripcion }}</p>
+              }
+              <div class="card-actions" [class.card-actions--mt]="!!alert.alerta.imagenUrl">
+                <button class="card-action" type="button" (click)="abrir(alert.alerta)">
+                  <span class="material-symbols-outlined filled">{{ alert.actionIcon }}</span>
+                  {{ alert.actionLabel }}
+                </button>
               </div>
-            }
-            @if (alert.description) {
-              <p class="card-desc">{{ alert.description }}</p>
-            }
-            <div class="card-actions" [class.card-actions--mt]="!!alert.image">
-              <button class="card-action" type="button">
-                <span class="material-symbols-outlined filled">{{ alert.actionIcon }}</span>
-                {{ alert.actionLabel }}
-              </button>
             </div>
-          </div>
-        </article>
-      } @empty {
-        <p class="empty">No se encontraron alertas.</p>
+          </article>
+        } @empty {
+          <p class="empty">No se encontraron alertas.</p>
+        }
       }
     </section>
   </main>
