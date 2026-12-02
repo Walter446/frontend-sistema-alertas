@@ -86,6 +86,29 @@
 .scraping-pill-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .scraping-pill-btn .material-symbols-outlined { font-size: 16px; }
 
+@media (max-width: 600px) {
+  .brand-subtitle {
+    display: none;
+  }
+
+  .brand-title {
+    font-size: 14px;
+  }
+
+  .scraping-pill-btn {
+    padding: 7px;
+  }
+
+  .scraping-pill-btn .btn-label {
+    display: none;
+  }
+
+  .topbar-actions {
+    gap: 5px;
+  }
+}
+
+/* Sync Banner */
 .sync-banner {
   display: flex;
   align-items: center;

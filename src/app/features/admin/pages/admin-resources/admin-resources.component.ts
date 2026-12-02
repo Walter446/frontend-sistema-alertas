@@ -519,6 +519,36 @@ export class AdminResourcesComponent {
       });
   }
 
+  protected async markIncidentAsFalse(incident: Incident): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Marcar solicitud como falsa',
+      message:
+        'Se registrará una advertencia para el usuario y, si acumula otra, se bloqueará su envío.',
+      previewTitle: incident.description,
+      confirmLabel: 'Marcar como falsa',
+      tone: 'danger',
+      icon: 'report'
+    });
+    if (!ok) {
+      return;
+    }
+
+    this.adminService
+      .markIncidentAsFalse(incident.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.showSuccess(
+            res.restriction?.blockedUntil
+              ? 'Solicitud marcada como falsa. El usuario quedó bloqueado temporalmente.'
+              : 'Solicitud marcada como falsa. Se registró una advertencia al usuario.'
+          );
+          this.loadAll();
+        },
+        error: () => this.error.set('No se pudo marcar la solicitud como falsa.')
+      });
+  }
+
   protected async deleteIncident(incident: Incident): Promise<void> {
     const ok = await this.confirmDialog.confirm({
       title: 'Eliminar incidencia',
