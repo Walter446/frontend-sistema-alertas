@@ -177,11 +177,9 @@ export class PerfilComponent {
   }
 
   protected handleLogout(): void {
-    this.authService.logout().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => void this.router.navigate(['/login']),
-      error: () => {
-        this.error.set('No se pudo cerrar sesión.');
-      }
+    this.authService.logout().subscribe({
+      next: () => void this.router.navigate(['/feed']),
+      error: () => void this.router.navigate(['/feed'])
     });
   }
 }

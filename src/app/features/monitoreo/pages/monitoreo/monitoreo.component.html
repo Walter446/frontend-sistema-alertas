@@ -2,7 +2,7 @@
   <app-topbar>
     <span topbar-left class="topbar-brand">
       <span class="material-symbols-outlined">monitoring</span>
-      Monitoreo
+      <span>Monitoreo Clima y Sismos</span>
     </span>
   </app-topbar>
 
@@ -17,24 +17,48 @@
       </div>
     }
 
-    @if (current(); as weather) {
-      <section class="hero-card">
-        <div>
-          <p class="eyebrow">Clima actual</p>
-          <h1 class="temperature">{{ weather.temperature }}°C</h1>
-          <p class="condition">{{ weather.condition }}</p>
-          <p class="location">{{ weather.location }}</p>
+    <div class="top-dashboard-grid">
+      @if (current(); as weather) {
+        <section class="hero-card">
+          <div>
+            <p class="eyebrow">Clima actual</p>
+            <h1 class="temperature">{{ weather.temperature }}°C</h1>
+            <p class="condition">{{ weather.condition }}</p>
+            <p class="location">{{ weather.location }}</p>
+          </div>
+          <div class="hero-icon">
+            <span class="material-symbols-outlined filled">partly_cloudy_day</span>
+          </div>
+          <div class="hero-metrics">
+            <span>Humedad {{ weather.humidity }}%</span>
+            <span>Viento {{ weather.windSpeed }} km/h</span>
+            <span>{{ formatDate(weather.observedAt) }}</span>
+          </div>
+        </section>
+      }
+
+      <section class="section section--risk">
+        <div class="section-head">
+          <h2>Riesgo sísmico</h2>
+          <span class="material-symbols-outlined">crisis_alert</span>
         </div>
-        <div class="hero-icon">
-          <span class="material-symbols-outlined filled">partly_cloudy_day</span>
-        </div>
-        <div class="hero-metrics">
-          <span>Humedad {{ weather.humidity }}%</span>
-          <span>Viento {{ weather.windSpeed }} km/h</span>
-          <span>{{ formatDate(weather.observedAt) }}</span>
-        </div>
+        @if (risk(); as prediction) {
+          <article class="risk-card" [attr.data-level]="prediction.riskLevel">
+            <div>
+              <p class="eyebrow">Zona {{ prediction.zone }}</p>
+              <h3>{{ riskLabel(prediction.riskLevel) }}</h3>
+              <p class="risk-probability">Probabilidad {{ (prediction.probability * 100).toFixed(0) }}%</p>
+            </div>
+            <div class="risk-source">
+              <p>{{ prediction.source }}</p>
+              <p>Vigente hasta {{ formatDate(prediction.validUntil) }}</p>
+            </div>
+          </article>
+        } @else {
+          <p class="state card-empty">Sin predicción disponible.</p>
+        }
       </section>
-    }
+    </div>
 
     <section class="section">
       <div class="section-head">
@@ -51,31 +75,9 @@
             <p class="forecast-rain">Lluvia {{ day.precipitationProbability }}%</p>
           </article>
         } @empty {
-          <p class="state">Sin pronóstico disponible.</p>
+          <p class="state card-empty">Sin pronóstico disponible.</p>
         }
       </div>
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h2>Riesgo sísmico</h2>
-        <span class="material-symbols-outlined">crisis_alert</span>
-      </div>
-      @if (risk(); as prediction) {
-        <article class="risk-card" [attr.data-level]="prediction.riskLevel">
-          <div>
-            <p class="eyebrow">Zona {{ prediction.zone }}</p>
-            <h3>{{ riskLabel(prediction.riskLevel) }}</h3>
-            <p class="risk-probability">Probabilidad {{ (prediction.probability * 100).toFixed(0) }}%</p>
-          </div>
-          <div class="risk-source">
-            <p>{{ prediction.source }}</p>
-            <p>Vigente hasta {{ formatDate(prediction.validUntil) }}</p>
-          </div>
-        </article>
-      } @else {
-        <p class="state">Sin predicción disponible.</p>
-      }
     </section>
 
     <section class="section">
@@ -95,7 +97,7 @@
             </div>
           </article>
         } @empty {
-          <p class="state">No hay sismos recientes en el rango consultado.</p>
+          <p class="state card-empty">No hay sismos recientes en el rango consultado.</p>
         }
       </div>
     </section>

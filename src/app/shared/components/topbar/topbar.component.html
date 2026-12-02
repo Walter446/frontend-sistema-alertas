@@ -1,5 +1,13 @@
 <header class="topbar">
   <div class="topbar-left">
+    <button
+      type="button"
+      class="menu-btn"
+      aria-label="Abrir menú de navegación"
+      (click)="openMenu()"
+    >
+      <span class="material-symbols-outlined">menu</span>
+    </button>
     <ng-content select="[topbar-left]" />
   </div>
   @if (title()) {

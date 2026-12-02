@@ -8,68 +8,76 @@
 
   <main class="main">
     @if (loading()) {
-      <p role="status">Cargando perfil...</p>
+      <p class="state-msg" role="status">Cargando perfil...</p>
     }
     @if (error()) {
-      <p role="alert">{{ error() }}</p>
-      <button type="button" (click)="loadProfile()">Reintentar</button>
+      <div class="error-banner" role="alert">
+        <p>{{ error() }}</p>
+        <button type="button" (click)="loadProfile()">Reintentar</button>
+      </div>
     }
-    <section class="profile-header">
-      <div class="avatar">
-        <span class="material-symbols-outlined avatar-icon">account_circle</span>
-      </div>
-      <div class="profile-info">
-        <h1 class="profile-name">{{ userProfile().name }}</h1>
-        <p class="profile-location">{{ userProfile().location || 'Piura, Perú' }}</p>
-      </div>
-    </section>
 
-    <section class="contact-section">
-      <div class="contact-card">
-        <div class="contact-item">
-          <span class="material-symbols-outlined contact-icon">mail</span>
-          <div class="contact-content">
-            <p class="contact-label">Correo electrónico</p>
-            <p class="contact-value">{{ userProfile().email }}</p>
+    <div class="profile-grid">
+      <div class="profile-overview">
+        <section class="profile-header">
+          <div class="avatar">
+            <span class="material-symbols-outlined avatar-icon">account_circle</span>
           </div>
-        </div>
-      </div>
-
-      <div class="contact-card">
-        <div class="contact-item">
-          <span class="material-symbols-outlined contact-icon">phone</span>
-          <div class="contact-content">
-            <p class="contact-label">Teléfono</p>
-            <p class="contact-value">{{ userProfile().phone }}</p>
+          <div class="profile-info">
+            <h1 class="profile-name">{{ userProfile().name }}</h1>
+            <p class="profile-location">{{ userProfile().location || 'Piura, Perú' }}</p>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <div class="contact-card">
-        <div class="contact-item">
-          <span class="material-symbols-outlined contact-icon">calendar_today</span>
-          <div class="contact-content">
-            <p class="contact-label">Se unió</p>
-            <p class="contact-value">{{ formatJoinDate(userProfile().joinDate) }}</p>
+        <section class="contact-section">
+          <div class="contact-card">
+            <div class="contact-item">
+              <span class="material-symbols-outlined contact-icon">mail</span>
+              <div class="contact-content">
+                <p class="contact-label">Correo electrónico</p>
+                <p class="contact-value">{{ userProfile().email }}</p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <section class="menu-section">
-      @for (item of menuItems(); track item.action) {
-        <button
-          class="menu-button"
-          type="button"
-          (click)="onMenuAction(item.action)"
-          [class.logout-btn]="item.action === 'logout'"
-        >
-          <span class="material-symbols-outlined">{{ item.icon }}</span>
-          <span class="menu-label">{{ item.label }}</span>
-          <span class="material-symbols-outlined arrow-icon">arrow_forward</span>
-        </button>
-      }
-    </section>
+          <div class="contact-card">
+            <div class="contact-item">
+              <span class="material-symbols-outlined contact-icon">phone</span>
+              <div class="contact-content">
+                <p class="contact-label">Teléfono</p>
+                <p class="contact-value">{{ userProfile().phone }}</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="contact-card">
+            <div class="contact-item">
+              <span class="material-symbols-outlined contact-icon">calendar_today</span>
+              <div class="contact-content">
+                <p class="contact-label">Se unió</p>
+                <p class="contact-value">{{ formatJoinDate(userProfile().joinDate) }}</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="menu-section">
+        <h2 class="menu-heading">Opciones de cuenta</h2>
+        @for (item of menuItems(); track item.action) {
+          <button
+            class="menu-button"
+            type="button"
+            (click)="onMenuAction(item.action)"
+            [class.logout-btn]="item.action === 'logout'"
+          >
+            <span class="material-symbols-outlined">{{ item.icon }}</span>
+            <span class="menu-label">{{ item.label }}</span>
+            <span class="material-symbols-outlined arrow-icon">arrow_forward</span>
+          </button>
+        }
+      </section>
+    </div>
   </main>
 
   @if (isEditing()) {

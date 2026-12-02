@@ -8,8 +8,7 @@
   min-height: 100vh;
   background: var(--background);
   color: var(--on-surface);
-  font-family: 'Inter', sans-serif;
-  padding-bottom: 96px;
+  padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 16px);
 }
 
 .topbar-brand {
@@ -22,9 +21,16 @@
 }
 
 .main {
-  max-width: 1180px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   padding: 20px 16px;
+}
+
+@media (min-width: 960px) {
+  .main {
+    padding: 24px 32px;
+  }
 }
 
 .head {

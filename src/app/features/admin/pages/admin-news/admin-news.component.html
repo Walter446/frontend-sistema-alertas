@@ -4,6 +4,10 @@
       <span class="material-symbols-outlined">newspaper</span>
       Noticias y avisos
     </span>
+    <button topbar-right type="button" class="topbar-create-btn" (click)="openCreateModal()">
+      <span class="material-symbols-outlined">add</span>
+      <span>Nueva noticia</span>
+    </button>
   </app-topbar>
 
   <main class="main">
@@ -11,111 +15,344 @@
 
     <div class="head">
       <div>
-        <h1>Noticias por zona</h1>
-        <p>Publica avisos globales o por zona y aprueba las propuestas de los voluntarios.</p>
+        <h1>Centro de moderación de alertas</h1>
+        <p>Sincroniza boletines de COER Piura, SENAMHI, SUTRAN, MTC, PNP e INDECI y apruébalos antes de publicar.</p>
       </div>
-      <button type="button" class="secondary" (click)="load()" [disabled]="loading()">
-        <span class="material-symbols-outlined" [class.spin]="loading()">refresh</span>
-        Actualizar
-      </button>
+      <div class="head-actions">
+        <button type="button" class="primary" (click)="openCreateModal()">
+          <span class="material-symbols-outlined">add_circle</span>
+          Nueva noticia manual
+        </button>
+        <button type="button" class="secondary" (click)="load()" [disabled]="loading()">
+          <span class="material-symbols-outlined" [class.spin]="loading()">refresh</span>
+          Actualizar
+        </button>
+      </div>
     </div>
+
+    <!-- Tarjetas KPI clicables -->
+    <section class="kpi-strip">
+      <button type="button" class="kpi-card kpi-card--pending" [class.kpi-card--active]="activeTab() === 'PENDING'" (click)="setTab('PENDING')">
+        <span class="material-symbols-outlined kpi-icon">pending_actions</span>
+        <div>
+          <span class="kpi-label">Pendientes de revisión</span>
+          <strong class="kpi-value">{{ filteredPending().length }}</strong>
+        </div>
+      </button>
+      <button type="button" class="kpi-card kpi-card--approved" [class.kpi-card--active]="activeTab() === 'APPROVED'" (click)="setTab('APPROVED')">
+        <span class="material-symbols-outlined kpi-icon">verified</span>
+        <div>
+          <span class="kpi-label">Publicadas en vivo</span>
+          <strong class="kpi-value">{{ filteredApproved().length }}</strong>
+        </div>
+      </button>
+      <button type="button" class="kpi-card kpi-card--rejected" [class.kpi-card--active]="activeTab() === 'REJECTED'" (click)="setTab('REJECTED')">
+        <span class="material-symbols-outlined kpi-icon">block</span>
+        <div>
+          <span class="kpi-label">Rechazadas</span>
+          <strong class="kpi-value">{{ filteredRejected().length }}</strong>
+        </div>
+      </button>
+    </section>
+
+    <!-- Panel de Sincronización -->
+    <section class="panel sync-panel">
+      <div class="panel-head">
+        <div class="sync-title-wrap">
+          <span class="material-symbols-outlined sync-head-icon">radar</span>
+          <div>
+            <h2>Recolección automática en tiempo real</h2>
+            <p class="panel-sub">Extrae comunicados recientes de entidades oficiales sin duplicarlos</p>
+          </div>
+        </div>
+        <div class="sync-controls">
+          <select class="select-compact" [value]="syncSource()" (change)="onSyncSourceChange($event)" aria-label="Fuente a sincronizar">
+            <option value="">Todas las instituciones</option>
+            @for (opt of scraperSourceOptions(); track opt.value) {
+              <option [value]="opt.value">{{ opt.label }}</option>
+            }
+          </select>
+          <button type="button" class="primary" (click)="syncSources()" [disabled]="syncing()">
+            <span class="material-symbols-outlined" [class.spin]="syncing()">sync</span>
+            {{ syncing() ? 'Recolectando...' : 'Sincronizar ahora' }}
+          </button>
+        </div>
+      </div>
+
+      @if (syncSummary(); as summary) {
+        <div class="sync-chips">
+          @for (src of summary.sources; track src.label) {
+            <span class="sync-chip" [class.sync-chip--err]="!!src.error">
+              <strong>{{ src.label }}:</strong>
+              @if (src.error) {
+                Error ({{ src.error }})
+              } @else {
+                {{ src.createdPending }} nuevas / {{ src.skippedDuplicates }} omitidas
+              }
+            </span>
+          }
+        </div>
+      }
+    </section>
 
     @if (error()) { <p class="alert" role="alert">{{ error() }}</p> }
     @if (success()) { <p class="success" role="status">{{ success() }}</p> }
-    @if (loading()) { <p class="state">Cargando noticias...</p> }
 
-    <section class="panel">
-      <div class="panel-head"><h2>Nueva noticia</h2></div>
-      <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
-        <label class="span-2">Título<input formControlName="title" placeholder="Alerta preventiva por lluvias" /></label>
-        <label class="span-2">Contenido<textarea formControlName="content" rows="3" placeholder="Describe la noticia o el aviso para la comunidad."></textarea></label>
-        <label>Severidad
-          <select formControlName="severity">
-            @for (severity of severities; track severity) {
-              <option [value]="severity">{{ severityLabel(severity) }}</option>
-            }
-          </select>
-        </label>
-        <label>Zona
-          <select formControlName="zoneId">
-            <option value="">Global (todas las zonas)</option>
-            @for (zone of zones(); track zone.id) {
-              <option [value]="zone.id">{{ zone.name }}</option>
-            }
-          </select>
-        </label>
-        <div class="form-actions">
-          <button type="submit" class="primary" [disabled]="saving()">Publicar noticia</button>
+    <!-- Filtros y tabs -->
+    <section class="toolbar">
+      <div class="tabs" role="tablist">
+        <button type="button" [class.active]="activeTab() === 'PENDING'" (click)="setTab('PENDING')">
+          Pendientes ({{ filteredPending().length }})
+        </button>
+        <button type="button" [class.active]="activeTab() === 'APPROVED'" (click)="setTab('APPROVED')">
+          Publicadas ({{ filteredApproved().length }})
+        </button>
+        <button type="button" [class.active]="activeTab() === 'REJECTED'" (click)="setTab('REJECTED')">
+          Rechazadas ({{ filteredRejected().length }})
+        </button>
+      </div>
+
+      <div class="toolbar-filters">
+        <div class="search-wrap">
+          <span class="material-symbols-outlined">search</span>
+          <input
+            type="search"
+            placeholder="Buscar alerta por título o distrito..."
+            [value]="searchQuery()"
+            (input)="onSearch($event)"
+          />
         </div>
-      </form>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Propuestas pendientes</h2>
-        <span class="count">{{ pending().length }}</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Título</th><th>Zona</th><th>Propuesta por</th><th>Severidad</th><th>Fecha</th><th></th></tr>
-          </thead>
-          <tbody>
-            @for (item of pending(); track item.id) {
-              <tr>
-                <td>
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.content }}</small>
-                </td>
-                <td>{{ item.zone?.name || item.zoneName || 'Global' }}</td>
-                <td>{{ item.proposedBy?.fullName || '—' }}</td>
-                <td><span class="badge" [attr.data-severity]="item.severity">{{ severityLabel(item.severity) }}</span></td>
-                <td>{{ formatDate(item.createdAt) }}</td>
-                <td class="actions">
-                  <button type="button" class="link" (click)="approve(item)">Aprobar</button>
-                  <button type="button" class="link danger" (click)="reject(item)">Rechazar</button>
-                </td>
-              </tr>
-            } @empty {
-              <tr><td colspan="6" class="state">No hay propuestas pendientes.</td></tr>
-            }
-          </tbody>
-        </table>
+        <select class="select-compact" [value]="selectedSource()" (change)="onFilterSourceChange($event)" aria-label="Filtrar por fuente">
+          <option value="">Todas las fuentes</option>
+          @for (opt of sourceOptions(); track opt.value) {
+            <option [value]="opt.value">{{ opt.label }}</option>
+          }
+        </select>
       </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-head">
-        <h2>Noticias publicadas</h2>
-        <span class="count">{{ approved().length }}</span>
+    @if (loading()) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <p>Cargando noticias y comunicados...</p>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Título</th><th>Zona</th><th>Severidad</th><th>Fecha</th><th></th></tr>
-          </thead>
-          <tbody>
-            @for (item of approved(); track item.id) {
-              <tr>
-                <td>
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.content }}</small>
-                </td>
-                <td>{{ item.zone?.name || item.zoneName || 'Global' }}</td>
-                <td><span class="badge" [attr.data-severity]="item.severity">{{ severityLabel(item.severity) }}</span></td>
-                <td>{{ formatDate(item.createdAt) }}</td>
-                <td class="actions">
-                  <button type="button" class="link danger" (click)="remove(item)">Eliminar</button>
-                </td>
-              </tr>
-            } @empty {
-              <tr><td colspan="5" class="state">No hay noticias publicadas.</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+    } @else {
+      @if (activeTab() === 'PENDING') {
+        <div class="news-grid">
+          @for (item of filteredPending(); track item.id) {
+            <article class="news-card" [attr.data-severity]="item.severity">
+              <div class="news-card-head">
+                <div class="badges">
+                  <span class="badge" [attr.data-severity]="item.severity">{{ severityLabel(item.severity) }}</span>
+                  <span class="source-pill">{{ sourceDisplay(item) }}</span>
+                </div>
+                <span class="news-date">{{ formatDate(item.publishedAt || item.createdAt) }}</span>
+              </div>
+
+              <h3 class="news-title">{{ item.title }}</h3>
+              <p class="news-content">{{ item.content }}</p>
+
+              <div class="news-meta">
+                <span class="meta-item">
+                  <span class="material-symbols-outlined">location_on</span>
+                  {{ item.locationLabel || item.zone?.name || item.zoneName || 'Región Piura' }}
+                </span>
+                @if (item.sourceUrl) {
+                  <a class="source-link" [href]="item.sourceUrl" target="_blank" rel="noopener noreferrer">
+                    <span class="material-symbols-outlined">open_in_new</span>
+                    Ver comunicado original
+                  </a>
+                }
+              </div>
+
+              <div class="news-actions">
+                <button type="button" class="act-btn act-btn--edit" (click)="startEdit(item)">
+                  <span class="material-symbols-outlined">edit</span>
+                  Editar
+                </button>
+                <button type="button" class="act-btn act-btn--approve" (click)="approve(item)">
+                  <span class="material-symbols-outlined">check_circle</span>
+                  Aprobar
+                </button>
+                <button type="button" class="act-btn act-btn--reject" (click)="reject(item)">
+                  <span class="material-symbols-outlined">cancel</span>
+                  Rechazar
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty-state">
+              <span class="material-symbols-outlined">inbox</span>
+              <p>No hay noticias pendientes con este filtro.</p>
+            </div>
+          }
+        </div>
+      }
+
+      @if (activeTab() === 'APPROVED') {
+        <div class="news-grid">
+          @for (item of filteredApproved(); track item.id) {
+            <article class="news-card" [attr.data-severity]="item.severity">
+              <div class="news-card-head">
+                <div class="badges">
+                  <span class="badge" [attr.data-severity]="item.severity">{{ severityLabel(item.severity) }}</span>
+                  <span class="source-pill">{{ sourceDisplay(item) }}</span>
+                </div>
+                <span class="news-date">{{ formatDate(item.publishedAt || item.createdAt) }}</span>
+              </div>
+
+              <h3 class="news-title">{{ item.title }}</h3>
+              <p class="news-content">{{ item.content }}</p>
+
+              <div class="news-meta">
+                <span class="meta-item">
+                  <span class="material-symbols-outlined">location_on</span>
+                  {{ item.locationLabel || item.zone?.name || item.zoneName || 'Global' }}
+                </span>
+                @if (item.sourceUrl) {
+                  <a class="source-link" [href]="item.sourceUrl" target="_blank" rel="noopener noreferrer">
+                    <span class="material-symbols-outlined">open_in_new</span>
+                    Ver fuente
+                  </a>
+                }
+              </div>
+
+              <div class="news-actions">
+                <button type="button" class="act-btn act-btn--edit" (click)="startEdit(item)">
+                  <span class="material-symbols-outlined">edit</span>
+                  Editar
+                </button>
+                <button type="button" class="act-btn act-btn--reject" (click)="remove(item)">
+                  <span class="material-symbols-outlined">delete</span>
+                  Eliminar
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty-state">
+              <span class="material-symbols-outlined">campaign</span>
+              <p>No hay noticias publicadas con este filtro.</p>
+            </div>
+          }
+        </div>
+      }
+
+      @if (activeTab() === 'REJECTED') {
+        <div class="news-grid">
+          @for (item of filteredRejected(); track item.id) {
+            <article class="news-card" [attr.data-severity]="item.severity">
+              <div class="news-card-head">
+                <div class="badges">
+                  <span class="badge" [attr.data-severity]="item.severity">{{ severityLabel(item.severity) }}</span>
+                  <span class="source-pill">{{ sourceDisplay(item) }}</span>
+                </div>
+                <span class="news-date">{{ formatDate(item.reviewedAt || item.createdAt) }}</span>
+              </div>
+
+              <h3 class="news-title">{{ item.title }}</h3>
+              <p class="news-content">{{ item.reviewNote ? 'Motivo: ' + item.reviewNote : item.content }}</p>
+
+              <div class="news-actions">
+                <button type="button" class="act-btn act-btn--approve" (click)="approve(item)">
+                  <span class="material-symbols-outlined">check_circle</span>
+                  Aprobar
+                </button>
+                <button type="button" class="act-btn act-btn--reject" (click)="remove(item)">
+                  <span class="material-symbols-outlined">delete</span>
+                  Eliminar
+                </button>
+              </div>
+            </article>
+          } @empty {
+            <div class="empty-state">
+              <span class="material-symbols-outlined">check_circle</span>
+              <p>No hay noticias rechazadas.</p>
+            </div>
+          }
+        </div>
+      }
+    }
   </main>
+
+  <!-- Modal Editar Noticia -->
+  @if (editingId()) {
+    <div class="modal-backdrop" (click)="cancelEdit()">
+      <section class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h2>Editar noticia</h2>
+          <button type="button" class="icon-close" (click)="cancelEdit()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form [formGroup]="editForm" (ngSubmit)="saveEdit()" class="form-grid">
+          <label class="span-2">Título<input formControlName="title" /></label>
+          <label class="span-2">Contenido<textarea formControlName="content" rows="4"></textarea></label>
+          <label>Severidad
+            <select formControlName="severity">
+              @for (severity of severities; track severity) {
+                <option [value]="severity">{{ severityLabel(severity) }}</option>
+              }
+            </select>
+          </label>
+          <label>Zona
+            <select formControlName="zoneId">
+              <option value="">Global (todas las zonas)</option>
+              @for (zone of zones(); track zone.id) {
+                <option [value]="zone.id">{{ zone.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="span-2">Ubicación<input formControlName="locationLabel" placeholder="Catacaos, Piura" /></label>
+          <label>Latitud<input type="number" step="0.0001" formControlName="latitude" /></label>
+          <label>Longitud<input type="number" step="0.0001" formControlName="longitude" /></label>
+          <div class="modal-actions span-2">
+            <button type="button" class="secondary" (click)="cancelEdit()">Cancelar</button>
+            <button type="submit" class="primary" [disabled]="saving()">Guardar cambios</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  <!-- Modal Nueva Noticia Manual -->
+  @if (showCreateModal()) {
+    <div class="modal-backdrop" (click)="closeCreateModal()">
+      <section class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h2>Nueva noticia o alerta manual</h2>
+          <button type="button" class="icon-close" (click)="closeCreateModal()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <form [formGroup]="form" (ngSubmit)="save()" class="form-grid">
+          <label class="span-2">Título<input formControlName="title" placeholder="Alerta preventiva por lluvias" /></label>
+          <label class="span-2">Contenido<textarea formControlName="content" rows="4" placeholder="Describe la noticia o el aviso para la comunidad."></textarea></label>
+          <label>Severidad
+            <select formControlName="severity">
+              @for (severity of severities; track severity) {
+                <option [value]="severity">{{ severityLabel(severity) }}</option>
+              }
+            </select>
+          </label>
+          <label>Zona
+            <select formControlName="zoneId">
+              <option value="">Global (todas las zonas)</option>
+              @for (zone of zones(); track zone.id) {
+                <option [value]="zone.id">{{ zone.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="span-2">Ubicación<input formControlName="locationLabel" placeholder="Piura, Región Piura" /></label>
+          <label>Latitud<input type="number" step="0.0001" formControlName="latitude" placeholder="-5.1945" /></label>
+          <label>Longitud<input type="number" step="0.0001" formControlName="longitude" placeholder="-80.6328" /></label>
+          <div class="modal-actions span-2">
+            <button type="button" class="secondary" (click)="closeCreateModal()">Cancelar</button>
+            <button type="submit" class="primary" [disabled]="saving()">Publicar noticia</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
 
   <app-bottom-nav />
 </div>

@@ -4,30 +4,40 @@
 
 .admin-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 8px;
+  margin-bottom: 18px;
+  padding-bottom: 4px;
+}
+
+.admin-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .admin-tag {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 12px;
+  gap: 6px;
+  padding: 8px 14px;
   background: var(--surface);
   border: 1px solid var(--outline-variant);
   border-radius: 999px;
   color: var(--on-surface-variant);
   font-family: 'Inter', sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   text-decoration: none;
-  transition: 0.15s;
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow-sm);
 }
 
 .admin-tag:hover {
   border-color: var(--primary);
   color: var(--primary);
+  background: #f8fafc;
 }
 
 .admin-tag--active,
@@ -39,4 +49,11 @@
 
 .admin-tag .material-symbols-outlined {
   font-size: 16px;
+}
+
+@media (min-width: 960px) {
+  .admin-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }

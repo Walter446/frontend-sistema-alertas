@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { FeedComponent } from './feed.component';
@@ -12,6 +12,8 @@ describe('FeedComponent', () => {
       kind: 'roja',
       icon: 'warning',
       label: 'Alerta Roja',
+      sourceLabel: 'COER Piura',
+      locationLabel: 'Castilla, Piura',
       createdAt: 'Hace 5 min',
       title: 'Inundación en Castilla',
       description: 'Crecida de río'
@@ -21,6 +23,7 @@ describe('FeedComponent', () => {
       kind: 'precaucion',
       icon: 'info',
       label: 'Precaución',
+      sourceLabel: 'SUTRAN',
       createdAt: 'Hace 15 min',
       title: 'Cierre temporal de vía'
     },
@@ -86,5 +89,17 @@ describe('FeedComponent', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('app-bottom-nav')).toBeTruthy();
+  });
+
+  it('should filter alerts by severity chip and render source/location badges', () => {
+    const fixture = TestBed.createComponent(FeedComponent);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const redChip = compiled.querySelector('.filter-chip--danger') as HTMLButtonElement;
+    redChip.click();
+    fixture.detectChanges();
+    expect(compiled.querySelectorAll('app-alert-card').length).toBe(1);
+    expect(compiled.querySelector('.card-source')?.textContent).toContain('COER Piura');
+    expect(compiled.querySelector('.card-location')?.textContent).toContain('Castilla, Piura');
   });
 });

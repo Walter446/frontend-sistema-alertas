@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { TopbarComponent, BottomNavComponent } from '@shared/index';
+import { RealtimeEventsService, SessionService } from '@core/index';
 import { AlertCardComponent } from '../../components/alert-card/alert-card.component';
 import { SolicitarAyudaModalComponent } from '@features/voluntariado/components/solicitar-ayuda/solicitar-ayuda-modal.component';
 import { AlertItem } from '../../models/alert.model';
@@ -24,20 +25,40 @@ export class FeedComponent {
   private readonly alertasService = inject(AlertasService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly realtime = inject(RealtimeEventsService);
+  protected readonly session = inject(SessionService);
   protected readonly network = inject(NetworkStatusService);
 
   protected readonly searchQuery = signal('');
   protected readonly selectedKind = signal<string | null>(null);
+  protected readonly selectedSource = signal<string | null>(null);
   protected readonly alerts = signal<AlertItem[]>([]);
   protected readonly loading = signal(false);
   protected readonly syncing = signal(false);
   protected readonly syncMessage = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
-
-  // Estado del modal de solicitud de ayuda para damnificados
   protected readonly showHelpModal = signal(false);
 
-  // Indica si las alertas actuales provienen de la caché offline
+  protected readonly redCount = computed(
+    () => this.alerts().filter((a) => a.kind === 'roja').length
+  );
+  protected readonly warningCount = computed(
+    () => this.alerts().filter((a) => a.kind === 'precaucion').length
+  );
+  protected readonly infoCount = computed(
+    () => this.alerts().filter((a) => a.kind === 'informacion').length
+  );
+
+  protected readonly availableSources = computed(() => {
+    const labels = new Set<string>();
+    for (const item of this.alerts()) {
+      if (item.sourceLabel) {
+        labels.add(item.sourceLabel);
+      }
+    }
+    return Array.from(labels);
+  });
+
   protected readonly isUsingOfflineCache = computed(() => {
     return typeof this.alertasService?.isUsingOfflineCache === 'function'
       ? this.alertasService.isUsingOfflineCache()
@@ -47,21 +68,34 @@ export class FeedComponent {
   constructor() {
     this.loadAlerts();
 
-    // Auto-refrescar cuando se restablezca la conexión a internet
     this.network.reconnected$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
         this.loadAlerts();
       });
+
+    this.realtime
+      .on('new-publication')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadAlerts();
+        this.syncMessage.set('Nueva alerta oficial publicada en tiempo real');
+        setTimeout(() => this.syncMessage.set(null), 3500);
+      });
   }
 
   protected readonly filteredAlerts = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
+    const kind = this.selectedKind();
+    const source = this.selectedSource();
+
     return this.alerts().filter((alert) => {
-      const matchesQuery = `${alert.title} ${alert.label} ${alert.description ?? ''}`
-        .toLowerCase()
-        .includes(query);
-      return matchesQuery && (!this.selectedKind() || alert.kind === this.selectedKind());
+      const haystack = `${alert.title} ${alert.label} ${alert.sourceLabel ?? ''} ${alert.locationLabel ?? ''} ${alert.description ?? ''}`
+        .toLowerCase();
+      const matchesQuery = haystack.includes(query);
+      const matchesKind = !kind || alert.kind === kind;
+      const matchesSource = !source || alert.sourceLabel === source;
+      return matchesQuery && matchesKind && matchesSource;
     });
   });
 
@@ -74,11 +108,15 @@ export class FeedComponent {
     this.selectedKind.set(this.selectedKind() === kind ? null : kind);
   }
 
+  protected setSourceFilter(source: string | null): void {
+    this.selectedSource.set(this.selectedSource() === source ? null : source);
+  }
+
   protected loadAlerts(): void {
     this.loading.set(true);
     this.error.set(null);
     this.alertasService
-      .getAlerts(this.searchQuery())
+      .getAlerts()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (alerts) => {
@@ -92,10 +130,21 @@ export class FeedComponent {
       });
   }
 
-  /**
-   * Ejecuta manualmente el scraping del COER en el backend
-   * y recarga las alertas para visualizarlas en tiempo real.
-   */
+  protected refreshFeed(): void {
+    if (this.session.isAdmin()) {
+      this.ejecutarScraping();
+      return;
+    }
+    if (!this.network.isOnline()) {
+      this.syncMessage.set('Sin conexión a internet. Mostrando datos locales.');
+      setTimeout(() => this.syncMessage.set(null), 3000);
+      return;
+    }
+    this.loadAlerts();
+    this.syncMessage.set('Alertas actualizadas.');
+    setTimeout(() => this.syncMessage.set(null), 2500);
+  }
+
   protected ejecutarScraping(): void {
     if (!this.network.isOnline()) {
       this.syncMessage.set('Sin conexión a internet. No se puede sincronizar en este momento.');
@@ -103,8 +152,15 @@ export class FeedComponent {
       return;
     }
 
+    if (!this.session.isAdmin()) {
+      this.loadAlerts();
+      this.syncMessage.set('Alertas actualizadas.');
+      setTimeout(() => this.syncMessage.set(null), 2500);
+      return;
+    }
+
     this.syncing.set(true);
-    this.syncMessage.set('Sincronizando reportes oficiales del COER Piura...');
+    this.syncMessage.set('Recolectando reportes de COER Piura, SENAMHI, SUTRAN, MTC, PNP e INDECI...');
 
     this.alertasService
       .triggerCoerScraping()
@@ -112,13 +168,19 @@ export class FeedComponent {
       .subscribe({
         next: (res) => {
           this.syncing.set(false);
-          this.syncMessage.set(res.message || 'Scraping completado');
+          const created = res.totalCreatedPending ?? res.count ?? 0;
+          this.syncMessage.set(
+            created > 0
+              ? `Se recolectaron ${created} noticia(s) nuevas pendientes de aprobación en Noticias COER.`
+              : res.message || 'Recolección completada. Sin novedades pendientes.'
+          );
           this.loadAlerts();
-          setTimeout(() => this.syncMessage.set(null), 3500);
+          setTimeout(() => this.syncMessage.set(null), 5000);
         },
         error: () => {
           this.syncing.set(false);
-          this.syncMessage.set('Error al conectar con el servicio de scraping');
+          this.loadAlerts();
+          this.syncMessage.set('No se pudo sincronizar fuentes oficiales en este momento.');
           setTimeout(() => this.syncMessage.set(null), 3500);
         }
       });

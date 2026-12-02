@@ -6,7 +6,7 @@
   "display": "standalone",
   "scope": "/",
   "start_url": "/feed",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "description": "Sistema de alertas tempranas del COER Piura, visualización offline durante catástrofes y auxilio a damnificados.",
   "icons": [
     {

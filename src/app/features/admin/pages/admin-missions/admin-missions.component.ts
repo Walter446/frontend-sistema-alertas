@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AdminNavComponent,
   BottomNavComponent,
+  ConfirmDialogService,
   TopbarComponent
 } from '@shared/index';
 import {
@@ -26,6 +27,7 @@ import { CommunityAdminService } from '../../services/community-admin.service';
 export class AdminMissionsComponent {
   private readonly admin = inject(CommunityAdminService);
   private readonly zonesService = inject(ZonesService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly missions = signal<Mission[]>([]);
@@ -157,8 +159,16 @@ export class AdminMissionsComponent {
     });
   }
 
-  protected remove(mission: Mission): void {
-    if (!confirm(`¿Eliminar la misión "${mission.title}"?`)) {
+  protected async remove(mission: Mission): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Eliminar misión',
+      message: 'Esta acción eliminará la misión y sus postulaciones asociadas.',
+      previewTitle: mission.title,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!confirmed) {
       return;
     }
     this.admin

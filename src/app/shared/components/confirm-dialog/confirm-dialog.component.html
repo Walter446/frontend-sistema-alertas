@@ -1,0 +1,72 @@
+@if (dialog.active(); as state) {
+  <div
+    class="dialog-backdrop"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="'confirm-dialog-title'"
+    (click)="dialog.cancel()"
+  >
+    <section
+      class="dialog-card"
+      [attr.data-tone]="state.tone || 'primary'"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="dialog-top">
+        <div class="dialog-icon">
+          <span class="material-symbols-outlined filled">
+            {{ state.icon || defaultIcon(state.tone) }}
+          </span>
+        </div>
+        <button
+          type="button"
+          class="dialog-close"
+          aria-label="Cerrar"
+          (click)="dialog.cancel()"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <h2 id="confirm-dialog-title" class="dialog-title">{{ state.title }}</h2>
+      <p class="dialog-message">{{ state.message }}</p>
+
+      @if (state.previewTitle) {
+        <div class="dialog-preview">
+          <strong>{{ state.previewTitle }}</strong>
+          @if (state.previewMeta) {
+            <span>{{ state.previewMeta }}</span>
+          }
+        </div>
+      }
+
+      @if (state.withInput) {
+        <div class="dialog-input-wrap">
+          @if (state.inputLabel) {
+            <label for="dialog-prompt-input">{{ state.inputLabel }}</label>
+          }
+          <textarea
+            id="dialog-prompt-input"
+            rows="3"
+            [value]="dialog.inputValue()"
+            [placeholder]="state.inputPlaceholder || 'Escribe un comentario opcional...'"
+            (input)="onInput($event)"
+          ></textarea>
+        </div>
+      }
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn--cancel" (click)="dialog.cancel()">
+          {{ state.cancelLabel || 'Cancelar' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn--confirm"
+          [attr.data-tone]="state.tone || 'primary'"
+          (click)="dialog.accept()"
+        >
+          {{ state.confirmLabel || 'Confirmar' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

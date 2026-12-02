@@ -21,6 +21,8 @@ export class SessionService {
     localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
     if (refreshToken) {
       localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    } else {
+      localStorage.removeItem(REFRESH_TOKEN_KEY);
     }
     localStorage.setItem(USER_KEY, JSON.stringify(user));
     this.user.set(user);
@@ -46,7 +48,15 @@ export class SessionService {
   }
 
   isAuthenticated(): boolean {
-    return !!this.accessToken;
+    return !!this.accessToken && (!this.isAccessTokenExpired() || !!this.refreshToken);
+  }
+
+  isAccessTokenExpired(): boolean {
+    const payload = this.tokenPayload();
+    if (!payload?.exp) {
+      return false;
+    }
+    return payload.exp * 1000 <= Date.now();
   }
 
   hasRole(role: string): boolean {
@@ -62,7 +72,7 @@ export class SessionService {
     return this.hasRole('VOLUNTEER');
   }
 
-  private tokenPayload(): { realm_access?: { roles?: string[] } } | null {
+  private tokenPayload(): { exp?: number; realm_access?: { roles?: string[] } } | null {
     const token = this.accessToken;
     if (!token) return null;
     try {

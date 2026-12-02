@@ -7,13 +7,24 @@
   <div class="card-stripe"></div>
   <div class="card-body" [class.card-body--image]="!!alert().image">
     <div class="card-head">
-      <div class="card-kind">
-        <span class="material-symbols-outlined filled">{{ alert().icon }}</span>
-        <span class="card-kind-label">{{ alert().label }}</span>
+      <div class="card-badges">
+        <div class="card-kind">
+          <span class="material-symbols-outlined filled">{{ alert().icon }}</span>
+          <span class="card-kind-label">{{ alert().label }}</span>
+        </div>
+        @if (alert().sourceLabel) {
+          <span class="card-source">{{ alert().sourceLabel }}</span>
+        }
       </div>
       <span class="card-time">{{ alert().createdAt }}</span>
     </div>
     <h3 class="card-title">{{ alert().title }}</h3>
+    @if (alert().locationLabel) {
+      <p class="card-location">
+        <span class="material-symbols-outlined">location_on</span>
+        <span>{{ alert().locationLabel }}</span>
+      </p>
+    }
     @if (alert().image) {
       <div class="card-image">
         <img [src]="alert().image" [alt]="alert().title" />
@@ -24,9 +35,15 @@
     }
     <div class="card-actions" [class.card-actions--mt]="!!alert().image">
       <button class="card-action" type="button" (click)="onAction()">
-        <span class="material-symbols-outlined filled">{{ alert().actionIcon }}</span>
-        {{ alert().actionLabel ?? 'Ver detalle' }}
+        <span class="material-symbols-outlined filled">article</span>
+        Ver detalle
       </button>
+      @if (alert().latitude != null && alert().longitude != null) {
+        <a class="card-action" routerLink="/mapa" [queryParams]="{ alertId: alert().id }">
+          <span class="material-symbols-outlined filled">map</span>
+          Ver en mapa
+        </a>
+      }
 
       <div class="share-group">
         <a

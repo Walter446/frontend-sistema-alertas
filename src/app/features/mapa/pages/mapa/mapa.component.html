@@ -4,8 +4,18 @@
       <span class="material-symbols-outlined">
         {{ network.isOnline() ? 'signal_wifi_4_bar' : 'signal_wifi_off' }}
       </span>
-      {{ network.isOnline() ? 'En línea' : 'Sin conexión' }}
+      <span class="conn-text">{{ network.isOnline() ? 'En línea' : 'Sin conexión' }}</span>
     </span>
+    <button
+      topbar-right
+      type="button"
+      class="panel-toggle-btn"
+      (click)="togglePanel()"
+      aria-label="Ver lista de puntos en el mapa"
+    >
+      <span class="material-symbols-outlined">layers</span>
+      <span>Puntos</span>
+    </button>
   </app-topbar>
 
   @if (!network.isOnline()) {
@@ -15,38 +25,151 @@
     </div>
   }
 
-  <main class="map-wrap">
-    <div #canvas class="map-canvas"></div>
+  <div class="map-workspace">
+    <main class="map-wrap">
+      <div #canvas class="map-canvas"></div>
 
-    @if (loading()) {
-      <div class="map-error">Cargando información de emergencias...</div>
-    }
+      @if (loading()) {
+        <div class="map-error">Cargando información de emergencias...</div>
+      }
 
-    @if (mapError()) {
-      <div class="map-error">
-        <span class="material-symbols-outlined">error_outline</span>
-        No se pudo cargar el mapa. Verifica tu conexión.
+      @if (mapError()) {
+        <div class="map-error">
+          <span class="material-symbols-outlined">error_outline</span>
+          No se pudo cargar el mapa. Verifica tu conexión.
+        </div>
+      }
+
+      @if (reportMessage()) {
+        <div class="report-toast" role="status">{{ reportMessage() }}</div>
+      }
+
+      <app-map-controls
+        class="controls-overlay"
+        (locate)="locate()"
+        (zoomIn)="zoomIn()"
+        (zoomOut)="zoomOut()"
+        (toggleLayer)="toggleLayer()"
+      />
+
+      <app-map-legend class="legend-overlay" />
+
+      <button class="fab" type="button" aria-label="Reportar incidencia" (click)="reportIncident()">
+        <span class="material-symbols-outlined filled">add_alert</span>
+        <span class="fab-label">Reportar</span>
+      </button>
+    </main>
+
+    <aside class="map-panel" [class.map-panel--open]="panelOpen()" aria-label="Explorador de emergencias">
+      <div class="panel-header">
+        <div>
+          <h2>Explorador Piura</h2>
+          <p>Selecciona un punto para ubicarlo en el mapa</p>
+        </div>
+        <button type="button" class="panel-close" (click)="togglePanel()" aria-label="Cerrar panel">
+          <span class="material-symbols-outlined">close</span>
+        </button>
       </div>
-    }
 
-    @if (reportMessage()) {
-      <div class="report-toast" role="status">{{ reportMessage() }}</div>
-    }
+      <div class="panel-tabs">
+        <button
+          type="button"
+          [class.active]="activePanelTab() === 'shelters'"
+          (click)="setPanelTab('shelters')"
+        >
+          Albergues ({{ shelters().length }})
+        </button>
+        <button
+          type="button"
+          [class.active]="activePanelTab() === 'roads'"
+          (click)="setPanelTab('roads')"
+        >
+          Vías ({{ blockedRoads().length }})
+        </button>
+        <button
+          type="button"
+          [class.active]="activePanelTab() === 'alerts'"
+          (click)="setPanelTab('alerts')"
+        >
+          Alertas ({{ alerts().length }})
+        </button>
+        <button
+          type="button"
+          [class.active]="activePanelTab() === 'zones'"
+          (click)="setPanelTab('zones')"
+        >
+          Zonas ({{ floodZones().length }})
+        </button>
+      </div>
 
-    <app-map-controls
-      class="controls-overlay"
-      (locate)="locate()"
-      (zoomIn)="zoomIn()"
-      (zoomOut)="zoomOut()"
-      (toggleLayer)="toggleLayer()"
-    />
+      <div class="panel-list">
+        @if (activePanelTab() === 'shelters') {
+          @for (shelter of shelters(); track shelter.id) {
+            <button type="button" class="point-card" (click)="focusLocation(shelter.lat, shelter.lng, 15)">
+              <span class="point-icon point-icon--shelter material-symbols-outlined filled">home</span>
+              <div class="point-info">
+                <strong>{{ shelter.name }}</strong>
+                <small>Albergue habilitado &bull; {{ shelter.lat.toFixed(4) }}, {{ shelter.lng.toFixed(4) }}</small>
+                @if (shelter.capacity != null) {
+                  <span class="point-meta">
+                    Cupos disponibles: {{ shelter.availableCapacity ?? 0 }} / {{ shelter.capacity }}
+                  </span>
+                }
+              </div>
+              <span class="material-symbols-outlined point-go">near_me</span>
+            </button>
+          } @empty {
+            <p class="panel-empty">No hay albergues registrados.</p>
+          }
+        }
 
-    <app-map-legend class="legend-overlay" />
+        @if (activePanelTab() === 'roads') {
+          @for (road of blockedRoads(); track road.id) {
+            <button type="button" class="point-card" (click)="focusLocation(road.lat, road.lng, 15)">
+              <span class="point-icon point-icon--road material-symbols-outlined">block</span>
+              <div class="point-info">
+                <strong>{{ road.name || 'Vía bloqueada' }}</strong>
+                <small>Tránsito interrumpido &bull; {{ road.lat.toFixed(4) }}, {{ road.lng.toFixed(4) }}</small>
+              </div>
+              <span class="material-symbols-outlined point-go">near_me</span>
+            </button>
+          } @empty {
+            <p class="panel-empty">No hay vías bloqueadas reportadas.</p>
+          }
+        }
 
-    <button class="fab" type="button" aria-label="Reportar incidencia" (click)="reportIncident()">
-      <span class="material-symbols-outlined filled">add_alert</span>
-    </button>
-  </main>
+        @if (activePanelTab() === 'alerts') {
+          @for (alert of alerts(); track alert.id) {
+            <button type="button" class="point-card" (click)="focusAlertItem(alert)">
+              <span class="point-icon point-icon--alert material-symbols-outlined filled">campaign</span>
+              <div class="point-info">
+                <strong>{{ alert.title }}</strong>
+                <small>{{ alert.locationLabel || alert.sourceLabel || alert.label }}</small>
+              </div>
+              <span class="material-symbols-outlined point-go">near_me</span>
+            </button>
+          } @empty {
+            <p class="panel-empty">No hay alertas geolocalizadas.</p>
+          }
+        }
+
+        @if (activePanelTab() === 'zones') {
+          @for (zone of floodZones(); track zone.id) {
+            <button type="button" class="point-card" (click)="focusLocation(zone.lat, zone.lng, 14)">
+              <span class="point-icon point-icon--zone material-symbols-outlined filled">water</span>
+              <div class="point-info">
+                <strong>{{ zone.name || 'Zona inundable' }}</strong>
+                <small>Radio estimado: {{ zone.radius }} m</small>
+              </div>
+              <span class="material-symbols-outlined point-go">near_me</span>
+            </button>
+          } @empty {
+            <p class="panel-empty">No hay zonas de riesgo registradas.</p>
+          }
+        }
+      </div>
+    </aside>
+  </div>
 
   <app-bottom-nav />
 </div>

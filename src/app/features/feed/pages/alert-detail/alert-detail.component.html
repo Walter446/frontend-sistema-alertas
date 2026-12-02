@@ -8,23 +8,62 @@
 
   <main class="main">
     @if (loading()) {
-      <p class="state">Cargando alerta...</p>
+      <div class="state-box">
+        <span class="material-symbols-outlined spin">progress_activity</span>
+        <p>Cargando alerta...</p>
+      </div>
     }
     @if (error()) {
-      <p class="state state--error" role="alert">{{ error() }}</p>
+      <div class="state-box state--error" role="alert">
+        <span class="material-symbols-outlined">error_outline</span>
+        <p>{{ error() }}</p>
+      </div>
     }
 
     @if (alert(); as item) {
       <article class="alert-card" [attr.data-kind]="item.kind">
-        <span class="badge">{{ item.label }}</span>
-        <h1>{{ item.title }}</h1>
-        <p class="date">{{ item.createdAt }}</p>
-        <p class="content">{{ item.description }}</p>
+        <div class="card-hero">
+          <div class="kind-icon">
+            <span class="material-symbols-outlined filled">{{ item.icon || 'campaign' }}</span>
+          </div>
+          <div class="meta-wrap">
+            <div class="meta-row">
+              <span class="badge">{{ item.label }}</span>
+              @if (item.sourceLabel) {
+                <span class="source-tag">{{ item.sourceLabel }}</span>
+              }
+            </div>
+            <h1>{{ item.title }}</h1>
+            <div class="sub-meta">
+              <span class="date">
+                <span class="material-symbols-outlined">schedule</span>
+                {{ item.createdAt }}
+              </span>
+              @if (item.locationLabel) {
+                <span class="loc-tag">
+                  <span class="material-symbols-outlined">location_on</span>
+                  {{ item.locationLabel }}
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="content-body">
+          <p class="content">{{ item.description }}</p>
+        </div>
+
         <div class="actions">
           <a class="primary" routerLink="/mapa" [queryParams]="{ alertId: item.id }">
             <span class="material-symbols-outlined">map</span>
             Ver en el mapa
           </a>
+          @if (item.sourceUrl) {
+            <a class="secondary" [href]="item.sourceUrl" target="_blank" rel="noopener noreferrer">
+              <span class="material-symbols-outlined">open_in_new</span>
+              Comunicado oficial
+            </a>
+          }
           <a class="secondary" routerLink="/feed">Volver al feed</a>
         </div>
       </article>

@@ -1,8 +1,10 @@
 import { Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AlertItem } from '../../models/alert.model';
 
 @Component({
   selector: 'app-alert-card',
+  imports: [RouterLink],
   templateUrl: './alert-card.component.html',
   styleUrl: './alert-card.component.css'
 })

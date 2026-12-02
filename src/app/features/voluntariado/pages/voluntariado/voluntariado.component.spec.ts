@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { VoluntariadoComponent } from './voluntariado.component';
@@ -28,6 +30,8 @@ describe('VoluntariadoComponent', () => {
     await TestBed.configureTestingModule({
       imports: [VoluntariadoComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
         { provide: AyudaService, useValue: ayudaServiceMock }
       ]

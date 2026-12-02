@@ -1,4 +1,4 @@
-﻿export const API_ENDPOINTS = {
+export const API_ENDPOINTS = {
   auth: {
     login: '/auth/login',
     register: '/auth/register',
@@ -11,7 +11,9 @@
     detail: (id: string) => `/alerts/${id}`
   },
   coerScraper: {
-    sync: '/coer-scraper/test-coer'
+    sources: '/coer-scraper/sources',
+    sync: '/coer-scraper/sync',
+    testCoer: '/coer-scraper/test-coer'
   },
   map: {
     shelters: '/map/shelters',

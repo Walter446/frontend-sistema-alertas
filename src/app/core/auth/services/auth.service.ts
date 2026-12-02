@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { catchError, Observable, of, tap, throwError } from 'rxjs';
+import { catchError, finalize, Observable, of, shareReplay, tap, throwError } from 'rxjs';
 import { environment } from '@env/environment';
 import { API_ENDPOINTS } from '@core/api/api-endpoints';
 import { AuthResponse, LoginRequest, RegisterRequest } from '../models/auth.models';
@@ -11,6 +11,8 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
   private readonly baseUrl = environment.services.auth;
+  private refreshInFlight$: Observable<Partial<AuthResponse>> | null = null;
+
   private readonly mockUsers = [
     {
       email: 'usuario@correo.com',
@@ -59,36 +61,43 @@ export class AuthService {
   }
 
   refresh(): Observable<Partial<AuthResponse>> {
+    if (this.refreshInFlight$) {
+      return this.refreshInFlight$;
+    }
+
     const refreshToken = this.session.refreshToken;
     if (!refreshToken) {
       return throwError(() => new Error('No hay refresh token'));
     }
-    return this.http
+
+    this.refreshInFlight$ = this.http
       .post<Partial<AuthResponse>>(this.url(API_ENDPOINTS.auth.refresh), { refreshToken })
       .pipe(
         tap((response) => {
           if (response.accessToken) {
             this.session.updateTokens(response.accessToken, response.refreshToken);
           }
-        })
+        }),
+        finalize(() => {
+          this.refreshInFlight$ = null;
+        }),
+        shareReplay(1)
       );
+
+    return this.refreshInFlight$;
   }
 
   logout(): Observable<void> {
     const refreshToken = this.session.refreshToken;
-    const clear = () => this.session.clear();
+    this.session.clear();
 
     if (!refreshToken) {
-      clear();
       return of(void 0);
     }
 
     return this.http
       .post<void>(this.url(API_ENDPOINTS.auth.logout), { refreshToken })
-      .pipe(
-        catchError(() => of(void 0)),
-        tap(clear)
-      );
+      .pipe(catchError(() => of(void 0)));
   }
 
   forgotPassword(email: string): Observable<void> {

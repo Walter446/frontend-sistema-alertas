@@ -3,3 +3,7 @@ export * from './components/bottom-nav/bottom-nav.component';
 export * from './components/network-banner/network-banner.component';
 export * from './components/location-picker/location-picker.component';
 export * from './components/admin-nav/admin-nav.component';
+export * from './components/app-sidebar/app-sidebar.component';
+export * from './components/confirm-dialog/confirm-dialog.component';
+export * from './services/navigation-drawer.service';
+export * from './services/confirm-dialog.service';

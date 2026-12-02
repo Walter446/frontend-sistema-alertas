@@ -5,6 +5,7 @@ import { forkJoin } from 'rxjs';
 import {
   AdminNavComponent,
   BottomNavComponent,
+  ConfirmDialogService,
   LocationPickerComponent,
   MapPoint,
   TopbarComponent
@@ -37,6 +38,7 @@ type AdminTab = 'inventory' | 'shelters' | 'roads' | 'zones' | 'volunteers' | 'i
 export class AdminResourcesComponent {
   private readonly adminService = inject(AdminService);
   private readonly zonesService = inject(ZonesService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly tab = signal<AdminTab>('inventory');
@@ -206,8 +208,16 @@ export class AdminResourcesComponent {
     );
   }
 
-  protected deleteInventory(item: InventoryItem): void {
-    if (!confirm(`¿Eliminar "${item.name}"?`)) return;
+  protected async deleteInventory(item: InventoryItem): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Eliminar recurso del inventario',
+      message: 'Se eliminará este registro del stock humanitario.',
+      previewTitle: item.name,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!ok) return;
     this.runDelete(this.adminService.deleteInventory(item.id), 'Ítem eliminado');
   }
 
@@ -248,8 +258,16 @@ export class AdminResourcesComponent {
     );
   }
 
-  protected deleteShelter(item: Shelter): void {
-    if (!confirm(`¿Eliminar el albergue "${item.name}"?`)) return;
+  protected async deleteShelter(item: Shelter): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Eliminar albergue',
+      message: 'El albergue dejará de mostrarse en el mapa de emergencias.',
+      previewTitle: item.name,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!ok) return;
     this.runDelete(this.adminService.deleteShelter(item.id), 'Albergue eliminado');
   }
 
@@ -288,8 +306,16 @@ export class AdminResourcesComponent {
     );
   }
 
-  protected deleteRoad(item: RoadBlockade): void {
-    if (!confirm('¿Eliminar esta vía bloqueada?')) return;
+  protected async deleteRoad(item: RoadBlockade): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Eliminar vía bloqueada',
+      message: 'Este cierre vial será retirado del mapa.',
+      previewTitle: item.description,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!ok) return;
     this.runDelete(this.adminService.deleteRoad(item.id), 'Vía eliminada');
   }
 
@@ -419,8 +445,16 @@ export class AdminResourcesComponent {
     );
   }
 
-  protected deleteZone(item: FloodZone): void {
-    if (!confirm(`¿Eliminar la zona "${item.name}"?`)) return;
+  protected async deleteZone(item: FloodZone): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Eliminar zona inundable',
+      message: 'Esta área de riesgo se eliminará del mapa.',
+      previewTitle: item.name,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!ok) return;
     this.runDelete(this.adminService.deleteFloodZone(item.id), 'Zona eliminada');
   }
 
@@ -485,8 +519,16 @@ export class AdminResourcesComponent {
       });
   }
 
-  protected deleteIncident(incident: Incident): void {
-    if (!confirm('¿Eliminar esta incidencia?')) return;
+  protected async deleteIncident(incident: Incident): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Eliminar incidencia',
+      message: 'Se eliminará este reporte ciudadano del registro.',
+      previewTitle: incident.description,
+      confirmLabel: 'Eliminar',
+      tone: 'danger',
+      icon: 'delete'
+    });
+    if (!ok) return;
     this.runDelete(this.adminService.deleteIncident(incident.id), 'Incidencia eliminada');
   }
 

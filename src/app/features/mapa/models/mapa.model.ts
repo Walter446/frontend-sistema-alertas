@@ -50,8 +50,23 @@ export interface IncidentMarker {
   createdAt: string;
 }
 
+export interface AlertMarker {
+  id: string;
+  title: string;
+  description?: string;
+  kind: 'roja' | 'precaucion' | 'informacion';
+  label: string;
+  sourceLabel?: string;
+  sourceUrl?: string | null;
+  locationLabel?: string | null;
+  createdAt: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface MapData {
   shelters: Shelter[];
   blockedRoads: BlockedRoad[];
   floodZones: FloodZone[];
+  alerts?: AlertMarker[];
 }

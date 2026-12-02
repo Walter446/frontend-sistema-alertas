@@ -1,2 +1,12 @@
-<app-network-banner />
-<router-outlet />
+<div class="app-root-wrap">
+  <app-network-banner />
+  <div class="app-shell" [class.app-shell--with-sidebar]="showShell()">
+    @if (showShell()) {
+      <app-sidebar />
+    }
+    <div class="app-content">
+      <router-outlet />
+    </div>
+  </div>
+  <app-confirm-dialog />
+</div>

@@ -3,7 +3,7 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { BottomNavComponent, TopbarComponent } from '@shared/index';
+import { BottomNavComponent, ConfirmDialogService, TopbarComponent } from '@shared/index';
 import {
   Mission,
   MissionApplication,
@@ -22,6 +22,7 @@ import { VolunteerService } from '../../services/volunteer.service';
 })
 export class VoluntarioPanelComponent {
   private readonly volunteerService = inject(VolunteerService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly loading = signal(true);
@@ -178,15 +179,32 @@ export class VoluntarioPanelComponent {
       });
   }
 
-  protected approveProposal(item: NewsPublication): void {
-    if (!confirm(`¿Aprobar la noticia "${item.title}"?`)) {
+  protected async approveProposal(item: NewsPublication): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Aprobar noticia propuesta',
+      message: 'Esta noticia se publicará en tu zona para toda la comunidad.',
+      previewTitle: item.title,
+      confirmLabel: 'Aprobar y publicar',
+      tone: 'success',
+      icon: 'check_circle'
+    });
+    if (!confirmed) {
       return;
     }
     this.reviewProposal(item, 'APPROVED');
   }
 
-  protected rejectProposal(item: NewsPublication): void {
-    const note = prompt(`Motivo del rechazo para "${item.title}" (opcional):`);
+  protected async rejectProposal(item: NewsPublication): Promise<void> {
+    const note = await this.confirmDialog.prompt({
+      title: 'Rechazar propuesta',
+      message: 'Indica opcionalmente el motivo del rechazo para el voluntario.',
+      previewTitle: item.title,
+      inputLabel: 'Motivo (opcional)',
+      inputPlaceholder: 'Ej. Falta confirmar ubicación o fuente oficial...',
+      confirmLabel: 'Rechazar noticia',
+      tone: 'danger',
+      icon: 'cancel'
+    });
     if (note === null) {
       return;
     }

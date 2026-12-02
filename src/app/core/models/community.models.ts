@@ -49,6 +49,38 @@ export interface MissionApplication {
 }
 
 export type NewsStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type NewsSource =
+  | 'MANUAL'
+  | 'COER_PIURA'
+  | 'SENAMHI'
+  | 'SUTRAN'
+  | 'MTC'
+  | 'PNP'
+  | 'INDECI';
+
+export interface ScraperSourceInfo {
+  source: NewsSource;
+  label: string;
+}
+
+export interface SourceSyncSummary {
+  source: NewsSource;
+  label: string;
+  fetched: number;
+  relevant: number;
+  createdPending: number;
+  skippedDuplicates: number;
+  error?: string;
+}
+
+export interface ScrapingSyncResult {
+  success: boolean;
+  message: string;
+  totalFetched: number;
+  totalCreatedPending: number;
+  totalSkipped: number;
+  sources: SourceSyncSummary[];
+}
 
 export interface NewsPublication {
   id: string;
@@ -57,6 +89,13 @@ export interface NewsPublication {
   description?: string;
   severity: 'RED' | 'YELLOW' | 'GREEN';
   status?: NewsStatus;
+  source?: NewsSource;
+  sourceLabel?: string | null;
+  sourceUrl?: string | null;
+  publishedAt?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  locationLabel?: string | null;
   zoneId?: string | null;
   zone?: { id: string; name: string } | null;
   zoneName?: string | null;

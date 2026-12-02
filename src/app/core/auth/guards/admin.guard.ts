@@ -6,7 +6,8 @@ export const adminGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   const router = inject(Router);
 
-  if (!session.accessToken) {
+  if (!session.isAuthenticated()) {
+    session.clear();
     return router.createUrlTree(['/login']);
   }
 

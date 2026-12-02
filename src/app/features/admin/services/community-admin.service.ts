@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { environment } from '@env/environment';
 import { API_ENDPOINTS } from '@core/api/api-endpoints';
 import {
@@ -8,7 +8,10 @@ import {
   MissionApplication,
   MissionApplicationStatus,
   NewsPublication,
-  NewsStatus
+  NewsSource,
+  NewsStatus,
+  ScraperSourceInfo,
+  ScrapingSyncResult
 } from '@core/models/community.models';
 
 export interface MissionPayload {
@@ -27,6 +30,9 @@ export interface NewsPayload {
   content: string;
   severity: 'RED' | 'YELLOW' | 'GREEN';
   zoneId?: string | null;
+  locationLabel?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -66,16 +72,37 @@ export class CommunityAdminService {
     );
   }
 
-  getNews(status?: NewsStatus): Observable<NewsPublication[]> {
+  getNews(status?: NewsStatus, source?: NewsSource): Observable<NewsPublication[]> {
     let params = new HttpParams();
     if (status) {
       params = params.set('status', status);
     }
-    return this.http.get<NewsPublication[]>(this.url(API_ENDPOINTS.publications.admin), { params });
+    if (source) {
+      params = params.set('source', source);
+    }
+    return this.http.get<unknown>(this.url(API_ENDPOINTS.publications.admin), { params }).pipe(
+      map((res) => {
+        if (Array.isArray(res)) return res as NewsPublication[];
+        if (res && typeof res === 'object') {
+          const obj = res as { items?: unknown; data?: unknown; value?: unknown };
+          if (Array.isArray(obj.items)) return obj.items as NewsPublication[];
+          if (Array.isArray(obj.data)) return obj.data as NewsPublication[];
+          if (Array.isArray(obj.value)) return obj.value as NewsPublication[];
+        }
+        return [];
+      })
+    );
   }
 
   createNews(payload: NewsPayload): Observable<NewsPublication> {
     return this.http.post<NewsPublication>(this.url(API_ENDPOINTS.publications.create), payload);
+  }
+
+  updateNews(id: string, payload: Partial<NewsPayload>): Observable<NewsPublication> {
+    return this.http.patch<NewsPublication>(
+      this.url(API_ENDPOINTS.publications.detail(id)),
+      payload
+    );
   }
 
   reviewNews(
@@ -91,6 +118,20 @@ export class CommunityAdminService {
 
   deleteNews(id: string): Observable<void> {
     return this.http.delete<void>(this.url(API_ENDPOINTS.publications.detail(id)));
+  }
+
+  getScraperSources(): Observable<{ sources: ScraperSourceInfo[] }> {
+    return this.http.get<{ sources: ScraperSourceInfo[] }>(
+      this.url(API_ENDPOINTS.coerScraper.sources)
+    );
+  }
+
+  syncScraper(source?: NewsSource): Observable<ScrapingSyncResult> {
+    let params = new HttpParams();
+    if (source) {
+      params = params.set('source', source);
+    }
+    return this.http.post<ScrapingSyncResult>(this.url(API_ENDPOINTS.coerScraper.sync), {}, { params });
   }
 
   private url(endpoint: string): string {

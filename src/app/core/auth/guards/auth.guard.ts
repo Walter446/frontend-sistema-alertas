@@ -4,8 +4,9 @@ import { SessionService } from '../services/session.service';
 
 export const authGuard: CanActivateFn = () => {
   const session = inject(SessionService);
-  if (session.accessToken) {
+  if (session.isAuthenticated()) {
     return true;
   }
+  session.clear();
   return inject(Router).createUrlTree(['/login']);
 };

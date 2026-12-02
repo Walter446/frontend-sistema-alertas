@@ -1,0 +1,116 @@
+@if (drawer.isOpen()) {
+  <div class="sidebar-backdrop" (click)="closeDrawer()" aria-hidden="true"></div>
+}
+
+<aside class="sidebar" [class.sidebar--open]="drawer.isOpen()" aria-label="Navegación principal">
+  <div class="sidebar-header">
+    <a class="brand-link" routerLink="/feed" (click)="closeDrawer()">
+      <div class="brand-mark">
+        <span class="material-symbols-outlined filled">radar</span>
+      </div>
+      <div class="brand-copy">
+        <span class="brand-name">PonteAlerta</span>
+        <span class="brand-region">COER Piura &bull; Web & Móvil</span>
+      </div>
+    </a>
+
+    <button
+      type="button"
+      class="close-btn"
+      aria-label="Cerrar menú"
+      (click)="closeDrawer()"
+    >
+      <span class="material-symbols-outlined">close</span>
+    </button>
+  </div>
+
+  <div class="status-pill-wrap">
+    <span class="status-pill" [class.status-pill--offline]="!network.isOnline()">
+      <span class="status-dot"></span>
+      {{ network.isOnline() ? 'Conectado en tiempo real' : 'Modo Offline activo' }}
+    </span>
+  </div>
+
+  <div class="sidebar-scroll">
+    <div class="nav-group">
+      <p class="group-label">Plataforma</p>
+      <nav class="nav-list">
+        @for (item of primaryLinks; track item.route) {
+          <a
+            class="sidebar-link"
+            [routerLink]="item.route"
+            routerLinkActive="sidebar-link--active"
+            [routerLinkActiveOptions]="{ exact: item.route === '/feed' }"
+            (click)="closeDrawer()"
+          >
+            <span class="material-symbols-outlined">{{ item.icon }}</span>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+    </div>
+
+    @if (session.isVolunteer()) {
+      <div class="nav-group">
+        <p class="group-label">Voluntariado</p>
+        <nav class="nav-list">
+          <a
+            class="sidebar-link"
+            routerLink="/voluntario"
+            routerLinkActive="sidebar-link--active"
+            (click)="closeDrawer()"
+          >
+            <span class="material-symbols-outlined">dashboard</span>
+            <span>Panel de Voluntario</span>
+          </a>
+        </nav>
+      </div>
+    }
+
+    @if (session.isAdmin()) {
+      <div class="nav-group">
+        <p class="group-label">Centro de Control</p>
+        <nav class="nav-list">
+          @for (item of adminLinks; track item.route) {
+            <a
+              class="sidebar-link"
+              [routerLink]="item.route"
+              routerLinkActive="sidebar-link--active"
+              (click)="closeDrawer()"
+            >
+              <span class="material-symbols-outlined">{{ item.icon }}</span>
+              <span>{{ item.label }}</span>
+            </a>
+          }
+        </nav>
+      </div>
+    }
+  </div>
+
+  <div class="sidebar-footer">
+    @if (session.isAuthenticated()) {
+      <a class="account-card" routerLink="/perfil" (click)="closeDrawer()">
+        <div class="account-avatar">{{ userInitial() }}</div>
+        <div class="account-meta">
+          <span class="account-name">{{ session.user()?.name || 'Mi Perfil' }}</span>
+          <span class="account-role">{{ roleLabel() }}</span>
+        </div>
+        <span class="material-symbols-outlined account-arrow">chevron_right</span>
+      </a>
+      <button type="button" class="logout-btn" (click)="logout()">
+        <span class="material-symbols-outlined">logout</span>
+        <span>Cerrar sesión</span>
+      </button>
+    } @else {
+      <div class="auth-actions">
+        <a class="auth-btn auth-btn--primary" routerLink="/login" (click)="closeDrawer()">
+          <span class="material-symbols-outlined">login</span>
+          <span>Iniciar sesión</span>
+        </a>
+        <a class="auth-btn auth-btn--ghost" routerLink="/register" (click)="closeDrawer()">
+          <span>Crear cuenta</span>
+        </a>
+      </div>
+    }
+  </div>
+</aside>

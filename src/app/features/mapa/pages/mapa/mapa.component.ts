@@ -7,14 +7,16 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Feature, FeatureCollection, Polygon } from 'geojson';
 import type * as maplibregl from 'maplibre-gl';
 import { TopbarComponent, BottomNavComponent } from '@shared/index';
 import { environment } from '@env/environment';
 import { NetworkStatusService } from '@core/services/network-status.service';
-import { SessionService } from '@core/auth/services/session.service';
+import { RealtimeEventsService, SessionService } from '@core/index';
 import {
+  AlertMarker,
   BlockedRoad,
   FloodZone,
   IncidentMarker,
@@ -35,9 +37,11 @@ type StyleKind = 'base' | 'satellite';
 })
 export class MapaComponent {
   private readonly mapaService = inject(MapaService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly network = inject(NetworkStatusService);
   private readonly session = inject(SessionService);
+  private readonly realtime = inject(RealtimeEventsService);
 
   protected readonly mapError = signal(false);
   protected readonly loading = signal(true);
@@ -46,6 +50,9 @@ export class MapaComponent {
   protected readonly blockedRoads = signal<BlockedRoad[]>([]);
   protected readonly floodZones = signal<FloodZone[]>([]);
   protected readonly incidents = signal<IncidentMarker[]>([]);
+  protected readonly alerts = signal<AlertMarker[]>([]);
+  protected readonly panelOpen = signal(false);
+  protected readonly activePanelTab = signal<'shelters' | 'roads' | 'alerts' | 'zones'>('shelters');
 
   @ViewChild('canvas')
   private readonly canvas?: ElementRef<HTMLDivElement>;
@@ -53,12 +60,17 @@ export class MapaComponent {
   private ml?: typeof maplibregl;
   private map?: maplibregl.Map;
   private styleKind: StyleKind = 'base';
-  private markersAdded = false;
+  private baseMarkers: maplibregl.Marker[] = [];
+  private alertMarkers: maplibregl.Marker[] = [];
+  private alertMarkerById = new Map<string, maplibregl.Marker>();
   private incidentMarkersAdded = false;
   private usingFallbackStyle = false;
   private destroyed = false;
+  private focusedAlertId: string | null = null;
 
   constructor() {
+    this.focusedAlertId = this.route.snapshot.queryParamMap.get('alertId');
+
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.map?.remove();
@@ -69,6 +81,13 @@ export class MapaComponent {
     });
     this.loadMapData();
     this.loadAdminIncidents();
+
+    this.realtime
+      .on('new-publication')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadMapData();
+      });
   }
 
   private loadMapData(): void {
@@ -86,10 +105,17 @@ export class MapaComponent {
           this.floodZones.set(
             data.floodZones.filter((item) => this.isValidCoordinate(item.lat, item.lng))
           );
+          this.alerts.set(
+            (data.alerts ?? []).filter((item) =>
+              this.isValidCoordinate(item.latitude, item.longitude)
+            )
+          );
           this.loading.set(false);
           if (this.map?.isStyleLoaded()) {
             this.addZones();
             this.addMarkers();
+            this.addAlertMarkers();
+            this.focusRequestedAlert();
           }
         },
         error: () => {
@@ -177,7 +203,7 @@ export class MapaComponent {
         container,
         style: this.styleUrl('base'),
         center: [-80.6328, -5.1945],
-        zoom: 14
+        zoom: 12
       });
 
       this.map.on('error', (event) => {
@@ -194,11 +220,10 @@ export class MapaComponent {
       this.map.on('load', () => {
         this.mapError.set(false);
         this.addZones();
-        if (!this.markersAdded) {
-          this.addMarkers();
-          this.markersAdded = true;
-        }
+        this.addMarkers();
+        this.addAlertMarkers();
         this.addIncidentMarkers();
+        this.focusRequestedAlert();
       });
     } catch (error) {
       console.error('Error del mapa:', error);
@@ -226,6 +251,16 @@ export class MapaComponent {
     return block;
   }
 
+  private buildAlertElement(kind: AlertMarker['kind']): HTMLElement {
+    const marker = document.createElement('div');
+    marker.className = `map-alert map-alert--${kind}`;
+    const icon = document.createElement('span');
+    icon.className = 'material-symbols-outlined filled';
+    icon.textContent = kind === 'roja' ? 'warning' : kind === 'informacion' ? 'info' : 'campaign';
+    marker.appendChild(icon);
+    return marker;
+  }
+
   private buildIncidentElement(): HTMLElement {
     const incident = document.createElement('div');
     incident.className = 'map-incident';
@@ -240,20 +275,81 @@ export class MapaComponent {
     if (!this.ml || !this.map) {
       return;
     }
+    this.baseMarkers.forEach((m) => m.remove());
+    this.baseMarkers = [];
+
     const { Marker, Popup } = this.ml;
 
     this.shelters().forEach((shelter) => {
-      new Marker({ element: this.buildPinElement(), anchor: 'bottom' })
+      const m = new Marker({ element: this.buildPinElement(), anchor: 'bottom' })
         .setLngLat([shelter.lng, shelter.lat])
         .setPopup(new Popup({ offset: 28 }).setText(shelter.name))
         .addTo(this.map!);
+      this.baseMarkers.push(m);
     });
 
     this.blockedRoads().forEach((road) => {
-      new Marker({ element: this.buildBlockElement() })
+      const m = new Marker({ element: this.buildBlockElement() })
         .setLngLat([road.lng, road.lat])
+        .setPopup(new Popup({ offset: 20 }).setText(road.name || 'Vía bloqueada'))
         .addTo(this.map!);
+      this.baseMarkers.push(m);
     });
+  }
+
+  private addAlertMarkers(): void {
+    if (!this.ml || !this.map) {
+      return;
+    }
+    this.alertMarkers.forEach((m) => m.remove());
+    this.alertMarkers = [];
+    this.alertMarkerById.clear();
+
+    const { Marker, Popup } = this.ml;
+
+    this.alerts().forEach((alert) => {
+      const popupEl = document.createElement('div');
+      popupEl.className = 'alert-popup';
+
+      const tag = document.createElement('strong');
+      tag.textContent = [alert.label, alert.sourceLabel].filter(Boolean).join(' · ');
+      popupEl.appendChild(tag);
+
+      const title = document.createElement('div');
+      title.textContent = alert.title;
+      popupEl.appendChild(title);
+
+      if (alert.locationLabel) {
+        const loc = document.createElement('small');
+        loc.textContent = alert.locationLabel;
+        popupEl.appendChild(loc);
+      }
+
+      const marker = new Marker({ element: this.buildAlertElement(alert.kind), anchor: 'bottom' })
+        .setLngLat([alert.longitude, alert.latitude])
+        .setPopup(new Popup({ offset: 26 }).setDOMContent(popupEl))
+        .addTo(this.map!);
+
+      this.alertMarkers.push(marker);
+      this.alertMarkerById.set(alert.id, marker);
+    });
+  }
+
+  private focusRequestedAlert(): void {
+    if (!this.focusedAlertId || !this.map) {
+      return;
+    }
+    const target = this.alerts().find((a) => a.id === this.focusedAlertId);
+    const marker = this.alertMarkerById.get(this.focusedAlertId);
+    if (!target || !marker) {
+      return;
+    }
+    this.map.flyTo({
+      center: [target.longitude, target.latitude],
+      zoom: 13
+    });
+    marker.togglePopup();
+    this.focusedAlertId = null;
   }
 
   private addIncidentMarkers(): void {
@@ -359,6 +455,27 @@ export class MapaComponent {
       ring.push([firstLng, firstLat]);
     }
     return ring;
+  }
+
+  protected togglePanel(): void {
+    this.panelOpen.update((v) => !v);
+  }
+
+  protected setPanelTab(tab: 'shelters' | 'roads' | 'alerts' | 'zones'): void {
+    this.activePanelTab.set(tab);
+  }
+
+  protected focusLocation(lat: number, lng: number, zoom = 14): void {
+    if (this.map) {
+      this.map.flyTo({ center: [lng, lat], zoom });
+    }
+    this.panelOpen.set(false);
+  }
+
+  protected focusAlertItem(alert: AlertMarker): void {
+    this.focusLocation(alert.latitude, alert.longitude, 13.5);
+    const marker = this.alertMarkerById.get(alert.id);
+    marker?.togglePopup();
   }
 
   protected locate(): void {

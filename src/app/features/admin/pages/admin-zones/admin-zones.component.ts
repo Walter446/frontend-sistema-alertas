@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AdminNavComponent,
   BottomNavComponent,
+  ConfirmDialogService,
   TopbarComponent
 } from '@shared/index';
 import { Zone } from '@core/models/community.models';
@@ -17,6 +18,7 @@ import { ZonesService } from '@core/services/zones.service';
 })
 export class AdminZonesComponent {
   private readonly zonesService = inject(ZonesService);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly zones = signal<Zone[]>([]);
@@ -105,8 +107,16 @@ export class AdminZonesComponent {
     });
   }
 
-  protected deactivate(zone: Zone): void {
-    if (!confirm(`¿Desactivar la zona "${zone.name}"?`)) {
+  protected async deactivate(zone: Zone): Promise<void> {
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Desactivar zona',
+      message: 'La zona dejará de aparecer como activa para nuevos voluntarios.',
+      previewTitle: zone.name,
+      confirmLabel: 'Desactivar',
+      tone: 'warning',
+      icon: 'location_off'
+    });
+    if (!confirmed) {
       return;
     }
     this.zonesService
